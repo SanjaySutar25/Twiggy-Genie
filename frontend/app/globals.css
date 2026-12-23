@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@theme {
+  --color-leaf: #14432a;
+  --color-marigold: #f2a900;
+  --color-paper: #f6f8f3;
+  --color-ink: #16211b;
+  --color-chili: #a8221a;
+  --font-display: "Bricolage Grotesque", ui-sans-serif, sans-serif;
+  --font-body: "Figtree", ui-sans-serif, sans-serif;
+}
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); }
+h1, h2 { font-family: var(--font-display); }
+input, select { @apply w-full rounded border border-leaf/30 bg-white px-3 py-2 text-sm; }
+button { @apply cursor-pointer disabled:cursor-default disabled:opacity-50; }
+:focus-visible { outline: 3px solid var(--color-marigold); outline-offset: 2px; }
+.btn { @apply rounded bg-leaf px-3 py-2 text-sm font-semibold text-white; }
+.btn-quiet { @apply rounded border border-leaf/40 px-2 py-1 text-sm; }
+/* The ticket's torn lower edge is the one decorative flourish. */
+.ticket { @apply bg-white p-4; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; padding-bottom: 1.6rem; }

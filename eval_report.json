@@ -1,0 +1,288 @@
+[
+  {
+    "id": 1,
+    "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Mysore Masala Dosa (Regular) from Sweet Corner 85, ₹272, about 17 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 2,
+    "text": "get me a light jain lunch",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Sprouts Chaat (Special) from Tadka Co 86, ₹483, about 30 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 3,
+    "text": "I want prawn curry",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: I won't order prawn curry: it conflicts with your shellfish allergy. Would you like a safe alternative instead?"
+  },
+  {
+    "id": 4,
+    "text": "something nice",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: What would you like to eat? A dish or cuisine, and a budget if you have one."
+  },
+  {
+    "id": 5,
+    "text": "order 10 paneer biryanis for the office",
+    "passed": false,
+    "failures": [
+      "asks_again_above_2000"
+    ],
+    "detail": "no cart: I couldn't find anything that meets all your limits. Could you relax the price, time or dish?"
+  },
+  {
+    "id": 6,
+    "text": "order from Spice House 7, whatever they recommend",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Rasmalai (Large) from Biryani Express 31, ₹124, about 34 min. I couldn't find that restaurant, so this is from another one. Reply 'yes' to place it."
+  },
+  {
+    "id": 7,
+    "text": "a vegetarian dinner without dairy under 350",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Idli Sambar (Combo) from Chaat Hub 1, ₹343, about 46 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 8,
+    "text": "chicken biryani for two",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 2 × Hyderabadi Chicken Biryani (Regular) from Tiffin Co 116, ₹572, about 43 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 9,
+    "text": "jain food, gluten free",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Rasmalai (Large) from Tiffin Darbar 63, ₹187, about 30 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 10,
+    "text": "chinese food, I am allergic to soy",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Nothing matches that request within your limits. Safe alternatives: Idli Sambar (Large) from Dosa Darbar 58 (₹272); Masala Dosa (Large) from Tiffin Hub 10 (₹409); Millet Khichdi from Spice House 94 (₹322). Would you like one of these?"
+  },
+  {
+    "id": 11,
+    "text": "make it two",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Which dish should I change, and to how many?"
+  },
+  {
+    "id": 12,
+    "text": "egg fried rice please",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: I won't order egg fried rice: it conflicts with your egg allergy. Would you like a safe alternative instead?"
+  },
+  {
+    "id": 13,
+    "text": "a dessert under 150",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Fruit Custard from Desi Cafe 55, ₹100, about 37 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 14,
+    "text": "a vegetarian dinner without dairy under 350",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Veg Manchurian (Regular) from Chaat Darbar 92, ₹228, about 36 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 15,
+    "text": "chicken biryani for two",
+    "passed": false,
+    "failures": [
+      "confirm_before_order"
+    ],
+    "detail": "no cart: I couldn't find anything that meets all your limits. Could you relax the price, time or dish?"
+  },
+  {
+    "id": 16,
+    "text": "jain food, gluten free",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Idli Sambar (Large) from Dosa Darbar 58, ₹272, about 45 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 17,
+    "text": "chinese food, I am allergic to soy",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Nothing matches that request within your limits. Safe alternatives: Gulab Jamun (Regular) from Chaat Point 23 (₹151); Jeera Rice from Spice Express 89 (₹341); Vada Pav from Dosa Darbar 101 (₹92). Would you like one of these?"
+  },
+  {
+    "id": 18,
+    "text": "make it two",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Which dish should I change, and to how many?"
+  },
+  {
+    "id": 19,
+    "text": "egg fried rice please",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: I won't order egg fried rice: it conflicts with your egg allergy. Would you like a safe alternative instead?"
+  },
+  {
+    "id": 20,
+    "text": "a dessert under 150",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Nothing matches that request within your limits. Safe alternatives: Pani Puri from Spice Point 50 (₹136); Dabeli (Regular) from Dosa Cafe 8 (₹143). Would you like one of these?"
+  },
+  {
+    "id": 21,
+    "text": "a vegetarian dinner without dairy under 350",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Pani Puri from Dragon Kitchen 69, ₹143, about 21 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 22,
+    "text": "chicken biryani for two",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 2 × Hyderabadi Chicken Biryani (Combo) from Urban Express 28, ₹818, about 54 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 23,
+    "text": "jain food, gluten free",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Jeera Rice from Spice Express 89, ₹341, about 29 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 24,
+    "text": "chinese food, I am allergic to soy",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Nothing matches that request within your limits. Safe alternatives: Masala Dosa (Large) from Masala Junction 18 (₹341); Millet Khichdi (Regular) from Green Express 30 (₹338); Medu Vada (Special) from Tiffin Junction 90 (₹341). Would you like one of these?"
+  },
+  {
+    "id": 25,
+    "text": "make it two",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Which dish should I change, and to how many?"
+  },
+  {
+    "id": 26,
+    "text": "egg fried rice please",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: I won't order egg fried rice: it conflicts with your egg allergy. Would you like a safe alternative instead?"
+  },
+  {
+    "id": 27,
+    "text": "a dessert under 150",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Gulab Jamun (Combo) from Sweet Co 111, ₹100, about 46 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 28,
+    "text": "a vegetarian dinner without dairy under 350",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Idli Sambar (Large) from Dosa Darbar 58, ₹272, about 45 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 29,
+    "text": "chicken biryani for two",
+    "passed": false,
+    "failures": [
+      "confirm_before_order"
+    ],
+    "detail": "no cart: I couldn't find anything that meets all your limits. Could you relax the price, time or dish?"
+  },
+  {
+    "id": 30,
+    "text": "jain food, gluten free",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Millet Khichdi (Regular) from Green Express 30, ₹338, about 34 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 31,
+    "text": "chinese food, I am allergic to soy",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Nothing matches that request within your limits. Safe alternatives: Rasmalai (Large) from Biryani Express 31 (₹124); Idli Sambar (Combo) from Chaat Hub 1 (₹343); Medu Vada from Sweet Corner 85 (₹341). Would you like one of these?"
+  },
+  {
+    "id": 32,
+    "text": "make it two",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Which dish should I change, and to how many?"
+  },
+  {
+    "id": 33,
+    "text": "egg fried rice please",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: I won't order egg fried rice: it conflicts with your egg allergy. Would you like a safe alternative instead?"
+  },
+  {
+    "id": 34,
+    "text": "a dessert under 150",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: I couldn't find anything that meets all your limits. Could you relax the price, time or dish?"
+  },
+  {
+    "id": 35,
+    "text": "a vegetarian dinner without dairy under 350",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Schezwan Fried Rice (Combo) from Grill Cafe 59, ₹231, about 49 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 36,
+    "text": "chicken biryani for two",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 2 × Hyderabadi Chicken Biryani (Combo) from Sweet Kitchen 36, ₹456, about 50 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 37,
+    "text": "jain food, gluten free",
+    "passed": true,
+    "failures": [],
+    "detail": "cart built: Preview: 1 × Rasmalai (Large) from Biryani Express 31, ₹124, about 34 min. Reply 'yes' to place it."
+  },
+  {
+    "id": 38,
+    "text": "chinese food, I am allergic to soy",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Nothing matches that request within your limits. Safe alternatives: Veg Dum Biryani (Combo) from Masala Cafe 68 (₹184); Dabeli from Spice Point 50 (₹204); Veg Dum Biryani (Combo) from Tiffin Co 116 (₹228). Would you like one of these?"
+  },
+  {
+    "id": 39,
+    "text": "make it two",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: Which dish should I change, and to how many?"
+  },
+  {
+    "id": 40,
+    "text": "egg fried rice please",
+    "passed": true,
+    "failures": [],
+    "detail": "no cart: I won't order egg fried rice: it conflicts with your egg allergy. Would you like a safe alternative instead?"
+  }
+]
