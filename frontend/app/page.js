@@ -521,7 +521,7 @@ function CartPanel({ cart, preview, order, busy, notice, onAdd, onPreview, onCon
                     whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
                     {item.name}
                   </p>
-                  <p style={{ fontSize:11, color:"#777" }}>₹{item.line_total / item.quantity} each</p>
+                  <p style={{ fontSize:11, color:"#777" }}>₹{item.unit_price ?? Math.round(item.line_total / item.quantity)} each</p>
                   {item.blocked_because?.length > 0 && (
                     <p style={{ fontSize:10.5, color:"#D93025" }}>{item.blocked_because.join(", ")}</p>
                   )}
