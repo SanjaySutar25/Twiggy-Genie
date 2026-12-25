@@ -1,19 +1,298 @@
 @import "tailwindcss";
+
+/* ── Tailwind v4 design tokens ──────────────────────────── */
 @theme {
-  --color-leaf: #14432a;
+  --color-primary:       #FF6B35;
+  --color-primary-dark:  #E55A25;
+  --color-primary-light: #FFF0EB;
+  --color-bg:            #FAF9F6;
+  --color-card:          #FFFFFF;
+  --color-border:        #ECEAE6;
+  --color-text:          #202124;
+  --color-muted:         #777777;
+  --color-subtle:        #F5F4F1;
+  --color-success:       #239B70;
+  --color-error:         #D93025;
+  /* legacy aliases */
+  --color-leaf:     #14432a;
   --color-marigold: #f2a900;
-  --color-paper: #f6f8f3;
-  --color-ink: #16211b;
-  --color-chili: #a8221a;
-  --font-display: "Bricolage Grotesque", ui-sans-serif, sans-serif;
-  --font-body: "Figtree", ui-sans-serif, sans-serif;
+  --color-chili:    #D93025;
 }
-body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); }
-h1, h2 { font-family: var(--font-display); }
-input, select { @apply w-full rounded border border-leaf/30 bg-white px-3 py-2 text-sm; }
-button { @apply cursor-pointer disabled:cursor-default disabled:opacity-50; }
-:focus-visible { outline: 3px solid var(--color-marigold); outline-offset: 2px; }
-.btn { @apply rounded bg-leaf px-3 py-2 text-sm font-semibold text-white; }
-.btn-quiet { @apply rounded border border-leaf/40 px-2 py-1 text-sm; }
-/* The ticket's torn lower edge is the one decorative flourish. */
-.ticket { @apply bg-white p-4; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; padding-bottom: 1.6rem; }
+
+/* ── Reset ──────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: #FAF9F6;
+  color: #202124;
+  font-family: "Inter", ui-sans-serif, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,h2,h3,h4 { font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+
+:focus-visible {
+  outline: 2px solid #FF6B35;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Form base ──────────────────────────────────────────── */
+input:not([type="checkbox"]):not([type="radio"]),
+select, textarea {
+  width: 100%;
+  background: #fff;
+  border: 1.5px solid #ECEAE6;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  color: #202124;
+  transition: border-color .15s, box-shadow .15s;
+  outline: none;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus, textarea:focus {
+  border-color: #FF6B35;
+  box-shadow: 0 0 0 3px rgba(255,107,53,.12);
+}
+input::placeholder { color: #AAAAAA; }
+
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23777' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+button { cursor: pointer; font-family: inherit; transition: all .15s ease; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ── Scrollbar ──────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #DDDBD7; border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: #BBBBBB; }
+
+/* ════════════════════════════════════════════════════════
+   COMPONENT CLASSES
+   NOTE: Plain CSS class rules — NO @apply, NO @utility.
+   This is fully compatible with Tailwind v4 + Turbopack.
+════════════════════════════════════════════════════════ */
+
+/* ── Buttons ────────────────────────────────────────────── */
+.tw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #FF6B35;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  text-decoration: none;
+  line-height: 1;
+}
+.tw-btn:hover:not(:disabled) {
+  background: #E55A25;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(255,107,53,.35);
+}
+.tw-btn:active:not(:disabled) { transform: translateY(0); }
+
+.tw-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: #FF6B35;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+.tw-btn-sm:hover:not(:disabled) { background: #E55A25; }
+
+.tw-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  color: #777;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tw-btn-ghost:hover:not(:disabled) { background: #F5F4F1; color: #202124; }
+
+.tw-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: #202124;
+  border: 1.5px solid #ECEAE6;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tw-btn-outline:hover:not(:disabled) {
+  border-color: #FF6B35;
+  color: #FF6B35;
+  background: #FFF0EB;
+}
+
+.tw-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  color: #D93025;
+  border: 1.5px solid rgba(217,48,37,.3);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tw-btn-danger:hover:not(:disabled) { background: #FDECEA; }
+
+/* Legacy aliases so old code still works */
+.btn       { display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#FF6B35;color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600; }
+.btn:hover:not(:disabled) { background:#E55A25;transform:translateY(-1px); }
+.btn-quiet { display:inline-flex;align-items:center;justify-content:center;gap:5px;background:transparent;color:#777;border:none;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:500; }
+.btn-quiet:hover:not(:disabled) { background:#F5F4F1;color:#202124; }
+
+/* ── Cards ──────────────────────────────────────────────── */
+.tw-card {
+  background: #fff;
+  border: 1px solid #ECEAE6;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.04);
+}
+
+.tw-card-sm {
+  background: #fff;
+  border: 1px solid #ECEAE6;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.05);
+}
+
+/* Legacy */
+.card  { background:#fff;border:1px solid #ECEAE6;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.04); }
+.ticket{ background:#fff;border:1px solid #ECEAE6;border-radius:16px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.04); }
+
+/* ── Badges ─────────────────────────────────────────────── */
+.tw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  line-height: 1.6;
+}
+.tw-badge-green  { background: #E6F4EF; color: #239B70; }
+.tw-badge-orange { background: #FFF0EB; color: #FF6B35; }
+.tw-badge-gray   { background: #F3F2EF; color: #777;    }
+.tw-badge-red    { background: #FDECEA; color: #D93025; }
+.tw-badge-veg    { background: #E6F4EF; color: #239B70; border: 1px solid #239B70; }
+.tw-badge-nonveg { background: #FFF0EB; color: #D93025; border: 1px solid #D93025; }
+
+/* Legacy */
+.badge        { display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.03em;text-transform:uppercase; }
+.badge-green  { background:#E6F4EF;color:#239B70; }
+.badge-orange { background:#FFF0EB;color:#FF6B35; }
+.badge-gray   { background:#F3F2EF;color:#777;    }
+.badge-red    { background:#FDECEA;color:#D93025; }
+
+/* ── Chat bubbles ───────────────────────────────────────── */
+.bubble-user {
+  background: #FF6B35;
+  color: #fff;
+  border-radius: 18px 18px 4px 18px;
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  max-width: 78%;
+  margin-left: auto;
+  word-break: break-word;
+}
+.bubble-genie {
+  background: #fff;
+  color: #202124;
+  border: 1px solid #ECEAE6;
+  border-radius: 18px 18px 18px 4px;
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  max-width: 78%;
+  word-break: break-word;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+
+/* ── Food image ─────────────────────────────────────────── */
+.food-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ── Typing indicator ───────────────────────────────────── */
+.typing-dot {
+  width: 6px; height: 6px;
+  background: #AAAAAA;
+  border-radius: 50%;
+  display: inline-block;
+  animation: tw-bounce 1.2s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: .2s; }
+.typing-dot:nth-child(3) { animation-delay: .4s; }
+
+/* ── Animations ─────────────────────────────────────────── */
+.fade-in { animation: tw-fadeIn .2s ease; }
+
+@keyframes tw-bounce {
+  0%,80%,100% { transform: translateY(0);   }
+  40%         { transform: translateY(-5px); }
+}
+@keyframes tw-fadeIn {
+  from { opacity:0; transform:translateY(4px); }
+  to   { opacity:1; transform:translateY(0);   }
+}
+@keyframes tw-spin {
+  to { transform: rotate(360deg); }
+}
+.tw-spin { animation: tw-spin .8s linear infinite; }
+
+/* ── Image placeholder shimmer ─────────────────────────── */
+.img-placeholder {
+  background: linear-gradient(90deg,#F0EFEC 25%,#E8E7E4 50%,#F0EFEC 75%);
+  background-size: 800px 100%;
+  animation: tw-shimmer 1.4s infinite;
+}
+@keyframes tw-shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position:  400px 0; }
+}
