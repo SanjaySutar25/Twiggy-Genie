@@ -497,3 +497,338 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .auth-left        { display: flex; }
   .auth-mobile-logo { display: none; }
 }
+
+/* ══════════════════════════════════════════════════════
+   SIGN-IN PAGE — ANIMATED BACKGROUND + GLASSMORPHISM
+══════════════════════════════════════════════════════ */
+
+/* Full-screen auth wrapper */
+.auth-page {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 20px;
+}
+
+/* Background image layer */
+.auth-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.auth-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  /* 20% opacity food photography */
+  opacity: 0.22;
+  animation: auth-ken-burns 22s ease-in-out infinite alternate;
+  transform-origin: center center;
+}
+
+/* Warm dark overlay for contrast */
+.auth-bg-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(10, 4, 0, 0.82) 0%,
+    rgba(30, 10, 0, 0.75) 40%,
+    rgba(60, 20, 0, 0.68) 70%,
+    rgba(244, 91, 37, 0.18) 100%
+  );
+}
+
+/* Floating food emoji particles */
+.auth-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.auth-particle {
+  position: absolute;
+  font-size: 28px;
+  opacity: 0;
+  animation: auth-float linear infinite;
+  user-select: none;
+}
+
+/* Glassmorphism card */
+.auth-card {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 460px;
+  background: rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 24px;
+  padding: 40px 36px;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  animation: auth-card-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Input fields — glass style */
+.auth-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1.5px solid rgba(255, 255, 255, 0.20);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-family: inherit;
+  color: #fff;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  backdrop-filter: blur(8px);
+}
+
+.auth-input::placeholder { color: rgba(255, 255, 255, 0.45); }
+
+.auth-input:focus {
+  border-color: #F45B25;
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 0 0 3px rgba(244, 91, 37, 0.25);
+}
+
+/* Password wrapper */
+.auth-pw-wrap {
+  position: relative;
+}
+
+.auth-pw-wrap .auth-input {
+  padding-right: 48px;
+}
+
+.auth-pw-toggle {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s;
+}
+
+.auth-pw-toggle:hover { color: rgba(255, 255, 255, 0.9); }
+
+/* Primary CTA button */
+.auth-btn {
+  width: 100%;
+  padding: 13px 0;
+  background: linear-gradient(135deg, #F45B25 0%, #FF8A50 100%);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  letter-spacing: 0.01em;
+  transition: transform 0.15s, box-shadow 0.2s, opacity 0.15s;
+  box-shadow: 0 4px 16px rgba(244, 91, 37, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.auth-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(244, 91, 37, 0.55);
+}
+
+.auth-btn:active:not(:disabled) { transform: translateY(0); }
+
+.auth-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Label */
+.auth-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+/* Error banner */
+.auth-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: rgba(217, 48, 37, 0.18);
+  border: 1px solid rgba(217, 48, 37, 0.4);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #FFB3AE;
+  animation: auth-card-in 0.2s ease;
+}
+
+/* Divider */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.auth-divider span {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+/* Toggle link */
+.auth-toggle {
+  background: none;
+  border: none;
+  color: #FF8A50;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.15s;
+}
+
+.auth-toggle:hover { color: #FFB380; }
+
+/* Feature pills at bottom */
+.auth-feature-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 99px;
+  padding: 5px 11px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+/* ── Keyframes ── */
+
+/* Background Ken Burns zoom */
+@keyframes auth-ken-burns {
+  0%   { transform: scale(1.0) translate(0%, 0%);   }
+  25%  { transform: scale(1.06) translate(-1%, 0.5%); }
+  50%  { transform: scale(1.1) translate(0.5%, -1%); }
+  75%  { transform: scale(1.06) translate(1%, 0.5%); }
+  100% { transform: scale(1.0) translate(0%, 0%);   }
+}
+
+/* Floating food particles */
+@keyframes auth-float {
+  0%   { transform: translateY(100vh) rotate(0deg);   opacity: 0; }
+  5%   { opacity: 0.6; }
+  90%  { opacity: 0.3; }
+  100% { transform: translateY(-120px) rotate(360deg); opacity: 0; }
+}
+
+/* Card entrance */
+@keyframes auth-card-in {
+  from { opacity: 0; transform: translateY(20px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0)    scale(1);    }
+}
+
+/* Loading spinner inside button */
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}
+
+.auth-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: auth-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .auth-bg img              { animation: none; }
+  .auth-particle            { animation: none; display: none; }
+  .auth-card                { animation: none; }
+  .auth-btn:hover:not(:disabled) { transform: none; }
+}
+
+/* Mobile adjustments */
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 28px 20px;
+    border-radius: 20px;
+    max-width: 100%;
+  }
+}
+
+/* ProfileFields inside auth card — override defaults to match glass theme */
+.auth-profile-fields input:not([type="checkbox"]):not([type="radio"]),
+.auth-profile-fields select {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1.5px solid rgba(255, 255, 255, 0.20);
+  color: #fff;
+  border-radius: 10px;
+}
+
+.auth-profile-fields input::placeholder { color: rgba(255,255,255,.4); }
+
+.auth-profile-fields input:focus,
+.auth-profile-fields select:focus {
+  border-color: #F45B25;
+  box-shadow: 0 0 0 3px rgba(244,91,37,.22);
+  background: rgba(255,255,255,.15);
+}
+
+.auth-profile-fields select option { background: #2a1200; color: #fff; }
+
+.auth-profile-fields label,
+.auth-profile-fields .block {
+  color: rgba(255,255,255,.55) !important;
+}
+
+/* Diet and allergen pill buttons inside auth */
+.auth-profile-fields button {
+  background: rgba(255,255,255,.08) !important;
+  border-color: rgba(255,255,255,.18) !important;
+  color: rgba(255,255,255,.75) !important;
+}
+
+.auth-profile-fields button[style*="border-[#FF6B35]"],
+.auth-profile-fields button.active {
+  background: rgba(244,91,37,.25) !important;
+  border-color: #F45B25 !important;
+  color: #FF8A50 !important;
+}

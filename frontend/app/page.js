@@ -42,114 +42,189 @@ const ORDER_STEPS = [
 ];
 
 /* ══════════════════════════════════════════════════════
-   AUTH SCREEN
+   AUTH SCREEN — animated full-screen, glassmorphism card
 ══════════════════════════════════════════════════════ */
-function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSubmit, notice }) {
+function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSubmit, notice, busy }) {
+  const [showPw, setShowPw] = useState(false);
+
+  /* Floating food particle data: [emoji, left%, delay(s), duration(s)] */
+  const particles = [
+    ["🍛", 8,  0,  14], ["🌶️", 18, 3,  18], ["🍜", 30, 6,  16],
+    ["🧆", 42, 1,  20], ["🥗",  55, 4,  15], ["🍱", 68, 8,  17],
+    ["🍮", 78, 2,  19], ["🥘", 88, 5,  13], ["🫙", 95, 7,  21],
+    ["🍚", 24, 10, 16], ["🫔", 60, 12, 18], ["🍲", 76, 9,  14],
+  ];
+
   return (
-    <div style={{ display:"flex", minHeight:"100dvh" }}>
-      {/* Left — food photo panel (hidden on small screens) */}
-      <div style={{
-        display:"none",
-        width:"45%", position:"relative", overflow:"hidden",
-        flexDirection:"column", justifyContent:"space-between",
-        padding:"48px", color:"#fff",
-      }} className="auth-left">
-        <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1200&q=80"
-          alt="" style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
-        <div style={{ position:"absolute", inset:0, background:"linear-gradient(160deg,rgba(20,8,0,.55) 0%,rgba(61,21,0,.35) 45%,rgba(255,107,53,.25) 100%)" }} />
-        <div style={{ position:"relative", display:"flex", alignItems:"center", gap:12 }}>
-          <div style={{ width:42, height:42, borderRadius:12, background:"#FF6B35", display:"flex", alignItems:"center", justifyContent:"center" }}>
+    <div className="auth-page">
+
+      {/* ── Animated background ── */}
+      <div className="auth-bg">
+        <img
+          src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1600&q=75"
+          alt=""
+          loading="eager"
+          fetchPriority="high"
+        />
+        <div className="auth-bg-overlay" />
+      </div>
+
+      {/* ── Floating food particles ── */}
+      <div className="auth-particles" aria-hidden="true">
+        {particles.map(([emoji, left, delay, dur], i) => (
+          <span
+            key={i}
+            className="auth-particle"
+            style={{
+              left: `${left}%`,
+              animationDelay: `${delay}s`,
+              animationDuration: `${dur}s`,
+            }}
+          >
+            {emoji}
+          </span>
+        ))}
+      </div>
+
+      {/* ── Glassmorphism card ── */}
+      <div className="auth-card">
+
+        {/* Logo */}
+        <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:28 }}>
+          <div style={{
+            width:44, height:44, borderRadius:14,
+            background:"linear-gradient(135deg,#F45B25,#FF8A50)",
+            display:"flex", alignItems:"center", justifyContent:"center",
+            boxShadow:"0 4px 14px rgba(244,91,37,.5)", flexShrink:0,
+          }}>
             <I.SparkleW />
           </div>
           <div>
-            <p style={{ fontWeight:800, fontSize:19, lineHeight:1.1 }}>Twiggy + Genie</p>
-            <p style={{ fontSize:11, opacity:.75 }}>AI-powered food delivery</p>
+            <p style={{ fontWeight:800, fontSize:18, color:"#fff", lineHeight:1.1 }}>Twiggy + Genie</p>
+            <p style={{ fontSize:11, color:"rgba(255,255,255,.5)", marginTop:1 }}>AI-powered food delivery</p>
           </div>
         </div>
-        <div style={{ position:"relative" }}>
-          <h1 style={{ fontSize:40, fontWeight:800, lineHeight:1.15, letterSpacing:"-0.02em", marginBottom:14 }}>
-            Good food.<br/>Great mood.
+
+        {/* Heading */}
+        <div style={{ marginBottom:24 }}>
+          <h1 style={{ fontSize:26, fontWeight:800, color:"#fff", lineHeight:1.2, letterSpacing:"-0.02em" }}>
+            {mode === "register" ? "Create your account" : "Welcome back"}
           </h1>
-          <p style={{ fontSize:15, lineHeight:1.6, opacity:.85, maxWidth:380 }}>
-            Tell Genie what you feel like eating. It finds dishes that respect your diet and budget — all through natural conversation.
+          <p style={{ fontSize:13, color:"rgba(255,255,255,.55)", marginTop:5 }}>
+            {mode === "register"
+              ? "Set your preferences so Genie can personalise your orders"
+              : "Sign in to continue ordering with Genie"}
           </p>
-          <div style={{ marginTop:20, display:"flex", flexDirection:"column", gap:8 }}>
-            {SUGGESTED.slice(0,3).map((s) => (
-              <div key={s.text} style={{ display:"flex", alignItems:"center", gap:10,
-                background:"rgba(255,255,255,.12)", backdropFilter:"blur(6px)",
-                borderRadius:10, padding:"8px 14px", fontSize:13, width:"fit-content" }}>
-                <span style={{ fontSize:15 }}>{s.icon}</span>
-                <span style={{ opacity:.92 }}>"{s.text}"</span>
-              </div>
-            ))}
-          </div>
         </div>
-        <p style={{ position:"relative", fontSize:11, opacity:.5 }}>Nothing is ordered until you confirm.</p>
-      </div>
 
-      {/* Right — form */}
-      <div style={{ flex:1, display:"flex", alignItems:"center", justifyContent:"center",
-        background:"#FAF9F6", padding:"24px", overflowY:"auto" }}>
-        <div style={{ width:"100%", maxWidth:440 }}>
-          {/* Mobile logo */}
-          <div className="auth-mobile-logo" style={{ display:"flex", alignItems:"center", gap:8, marginBottom:24 }}>
-            <div style={{ width:36, height:36, borderRadius:10, background:"#FF6B35",
-              display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <I.SparkleW />
-            </div>
-            <span style={{ fontWeight:800, fontSize:18 }}>Twiggy + Genie</span>
+        {/* Form */}
+        <form onSubmit={onSubmit} style={{ display:"flex", flexDirection:"column", gap:16 }}>
+
+          {/* Email */}
+          <div>
+            <label className="auth-label">Email</label>
+            <input
+              className="auth-input"
+              type="email" required
+              placeholder="you@example.com"
+              value={creds.email}
+              onChange={(e) => setCreds({ ...creds, email:e.target.value })}
+              aria-label="Email"
+              autoComplete="email"
+            />
           </div>
 
-          <div className="tw-card" style={{ padding:32 }}>
-            <div style={{ marginBottom:20 }}>
-              <h2 style={{ fontSize:22, fontWeight:800 }}>
-                {mode === "register" ? "Create your account" : "Welcome back"}
-              </h2>
-              <p style={{ fontSize:13, color:"#777", marginTop:4 }}>
-                {mode === "register" ? "Set your food preferences to personalise Genie" : "Sign in to continue ordering"}
+          {/* Password */}
+          <div>
+            <label className="auth-label">Password</label>
+            <div className="auth-pw-wrap">
+              <input
+                className="auth-input"
+                type={showPw ? "text" : "password"}
+                required minLength={8}
+                placeholder={mode === "register" ? "Min. 8 characters" : "Your password"}
+                value={creds.password}
+                onChange={(e) => setCreds({ ...creds, password:e.target.value })}
+                aria-label="Password"
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
+              />
+              <button
+                type="button"
+                className="auth-pw-toggle"
+                onClick={() => setShowPw(!showPw)}
+                aria-label={showPw ? "Hide password" : "Show password"}
+              >
+                {showPw ? (
+                  /* eye-off */
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                ) : (
+                  /* eye */
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Register fields — name + city + diet + allergens */}
+          {mode === "register" && (
+            <div style={{
+              borderTop:"1px solid rgba(255,255,255,.12)",
+              paddingTop:16, marginTop:2,
+            }}>
+              <p style={{ fontSize:11, fontWeight:700, color:"rgba(255,255,255,.45)",
+                textTransform:"uppercase", letterSpacing:".07em", marginBottom:12 }}>
+                Your Food Preferences
               </p>
-            </div>
-
-            <form onSubmit={onSubmit} style={{ display:"flex", flexDirection:"column", gap:14 }}>
-              <div>
-                <label style={{ display:"block", fontSize:11, fontWeight:600, color:"#777", marginBottom:4, textTransform:"uppercase", letterSpacing:".06em" }}>Email</label>
-                <input type="email" required placeholder="you@example.com"
-                  value={creds.email} onChange={(e) => setCreds({ ...creds, email:e.target.value })} aria-label="Email" />
+              {/* Render ProfileFields with glass overrides */}
+              <div className="auth-profile-fields">
+                <ProfileFields value={profile} onChange={setProfile} compact />
               </div>
-              <div>
-                <label style={{ display:"block", fontSize:11, fontWeight:600, color:"#777", marginBottom:4, textTransform:"uppercase", letterSpacing:".06em" }}>Password</label>
-                <input type="password" required minLength={8}
-                  placeholder={mode === "register" ? "Min. 8 characters" : "Your password"}
-                  value={creds.password} onChange={(e) => setCreds({ ...creds, password:e.target.value })} aria-label="Password" />
-              </div>
-              {mode === "register" && (
-                <div style={{ borderTop:"1px solid #ECEAE6", paddingTop:14 }}>
-                  <p style={{ fontSize:11, fontWeight:700, color:"#777", textTransform:"uppercase", letterSpacing:".06em", marginBottom:10 }}>
-                    Your Food Preferences
-                  </p>
-                  <ProfileFields value={profile} onChange={setProfile} compact />
-                </div>
-              )}
-              {notice && (
-                <div style={{ display:"flex", gap:8, alignItems:"flex-start",
-                  background:"#FDECEA", border:"1px solid rgba(217,48,37,.2)", borderRadius:10,
-                  padding:"10px 12px", fontSize:12, color:"#D93025" }}>
-                  <I.Warning /><span>{notice}</span>
-                </div>
-              )}
-              <button type="submit" className="tw-btn" style={{ width:"100%", padding:"12px 0", fontSize:14 }}>
-                {mode === "register" ? "Create Account →" : "Sign In →"}
-              </button>
-            </form>
-
-            <div style={{ textAlign:"center", marginTop:14 }}>
-              <button type="button"
-                onClick={() => setMode(mode === "register" ? "login" : "register")}
-                style={{ background:"none", border:"none", fontSize:13, color:"#777", cursor:"pointer", fontWeight:500 }}>
-                {mode === "register" ? "Already have an account? Sign in" : "New here? Create an account"}
-              </button>
             </div>
-          </div>
+          )}
+
+          {/* Error */}
+          {notice && (
+            <div className="auth-error">
+              <I.Warning />
+              <span>{notice}</span>
+            </div>
+          )}
+
+          {/* Submit */}
+          <button type="submit" className="auth-btn" disabled={busy}>
+            {busy ? (
+              <><div className="auth-spinner" />{mode === "register" ? "Creating account…" : "Signing in…"}</>
+            ) : (
+              mode === "register" ? "Create Account →" : "Sign In →"
+            )}
+          </button>
+        </form>
+
+        {/* Divider + toggle */}
+        <div className="auth-divider" style={{ marginTop:20 }}>
+          <span>{mode === "register" ? "Already a member?" : "New to Twiggy?"}</span>
+        </div>
+        <div style={{ textAlign:"center", marginTop:12 }}>
+          <button
+            type="button"
+            className="auth-toggle"
+            onClick={() => setMode(mode === "register" ? "login" : "register")}
+          >
+            {mode === "register" ? "Sign in to your account" : "Create a free account"}
+          </button>
+        </div>
+
+        {/* Feature pills */}
+        <div style={{ display:"flex", flexWrap:"wrap", gap:7, marginTop:24, justifyContent:"center" }}>
+          {["🤖 AI ordering", "🥗 Diet-aware", "⚡ Instant delivery", "🔒 Secure"].map((f) => (
+            <span key={f} className="auth-feature-pill">{f}</span>
+          ))}
         </div>
       </div>
     </div>
@@ -779,7 +854,7 @@ export default function Home() {
   if (!token) {
     return (
       <AuthScreen mode={mode} setMode={setMode} creds={creds} setCreds={setCreds}
-        profile={profile} setProfile={setProfile} onSubmit={signIn} notice={notice} />
+        profile={profile} setProfile={setProfile} onSubmit={signIn} notice={notice} busy={busy} />
     );
   }
 
