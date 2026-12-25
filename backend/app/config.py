@@ -1,3 +1,4 @@
+
 """Environment configuration. Every secret comes from the environment."""
 import os
 import secrets
@@ -8,18 +9,42 @@ def _flag(name: str, default: str) -> bool:
     return os.getenv(name, default).lower() in ("1", "true", "yes")
 
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy")
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy"
+)
+
 # Without JWT_SECRET a random key is used, so tokens stop working after a restart.
 JWT_SECRET = os.getenv("JWT_SECRET") or secrets.token_hex(32)
+
 JWT_TTL_MINUTES = int(os.getenv("JWT_TTL_MINUTES", "1440"))
 CONFIRMATION_TTL_SECONDS = int(os.getenv("CONFIRMATION_TTL_SECONDS", "600"))
 ORDER_STEP_SECONDS = int(os.getenv("ORDER_STEP_SECONDS", "60"))
+
 HIGH_VALUE_LIMIT = 2000
+
 ENFORCE_OPEN_HOURS = _flag("ENFORCE_OPEN_HOURS", "false")
 EVAL_ENABLED = _flag("EVAL_ENABLED", "true")
 EVAL_SECRET = os.getenv("EVAL_SECRET", "")
-CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
-MCP_ALLOWED_HOSTS = os.getenv("MCP_ALLOWED_HOSTS", "localhost:*,127.0.0.1:*,testserver").split(",")
+
+# Allow local development and the deployed Vercel frontend.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:3000,https://twiggy-genie-ashy-xi.vercel.app"
+    ).split(",")
+    if origin.strip()
+]
+
+MCP_ALLOWED_HOSTS = os.getenv(
+    "MCP_ALLOWED_HOSTS",
+    "localhost:*,127.0.0.1:*,testserver"
+).split(",")
+
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "claude-sonnet-5-6")
-DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parents[2] / "data"))
+
+DATA_DIR = Path(
+    os.getenv("DATA_DIR", Path(__file__).resolve().parents[2] / "data")
+)
