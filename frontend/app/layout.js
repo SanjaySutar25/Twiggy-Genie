@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Twiggy + Genie — AI Food Delivery",
-  description: "Order food by chatting with Genie, your AI food assistant",
+  title: "Twiggy Genie — AI Food Delivery",
+  description: "Your AI-powered food companion. Discover delicious meals and order effortlessly.",
 };
 
 export default function Layout({ children }) {

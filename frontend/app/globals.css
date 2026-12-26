@@ -498,6 +498,55 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .auth-mobile-logo { display: none; }
 }
 
+/* ── Auth split-screen (sign-in default view) ── */
+.auth-split {
+  display: flex;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.auth-split-left {
+  display: none;
+  width: 44%;
+  position: relative;
+  overflow: hidden;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px;
+  color: #fff;
+}
+
+.auth-split-right {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FAF9F6;
+  padding: 32px 24px;
+  overflow-y: auto;
+  min-height: 100dvh;
+}
+
+@media (min-width: 768px) {
+  .auth-split-left  { display: flex; }
+  .auth-split-right { min-height: unset; }
+}
+
+/* Sign-in card (white, non-glass for daylight clarity) */
+.signin-card {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  border: 1px solid #ECEAE6;
+  border-radius: 20px;
+  padding: 36px 32px;
+  box-shadow: 0 4px 24px rgba(0,0,0,.08), 0 1px 4px rgba(0,0,0,.04);
+}
+
+@media (max-width: 480px) {
+  .signin-card { padding: 28px 20px; border-radius: 16px; }
+}
+
 /* ══════════════════════════════════════════════════════
    SIGN-IN PAGE — ANIMATED BACKGROUND + GLASSMORPHISM
 ══════════════════════════════════════════════════════ */
