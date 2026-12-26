@@ -9,11 +9,13 @@ from fastapi.testclient import TestClient
 
 from app.db import Base, engine
 from app.main import create_app
+from app.seed import seed
 
 
 @pytest.fixture(scope="session")
 def client():
     Base.metadata.drop_all(engine)  # test database only
+    seed()
     with TestClient(create_app()) as c:
         yield c
 

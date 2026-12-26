@@ -2,20 +2,22 @@
 """FastAPI app: auth, profile, REST tool access, chat stream and MCP mount."""
 
 import json
-import secrets
 import logging
+import secrets
+import threading
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError, TimeoutError as SATimeoutError
 
 from . import config, tools
 from .agent.graph import chat
-from .db import session_scope
+from .db import check_database, engine, session_scope
 from .guardrails import normalize_allergens, normalize_diet
 from .mcp_server import BearerAuth, build_mcp
 from .models import ChatSession, User, UserProfile
@@ -132,36 +134,90 @@ def create_app() -> FastAPI:
     mcp = build_mcp()
     mcp_app = mcp.streamable_http_app()
 
-    @asynccontextmanager
-    async def lifespan(_app):
-        logger.info("STARTUP: Seed starting")
-
+    def _run_background_seed(app_state) -> None:
+        app_state.seed_status = "running"
+        t0 = time.perf_counter()
+        logger.info("STARTUP: Background seed starting")
         try:
-            seed()
-            logger.info("STARTUP: Seed completed")
-
+            restaurants, dishes = seed()
+            app_state.seed_status = "ready"
+            app_state.data_ready = restaurants > 0 and dishes > 0
+            logger.info(
+                "STARTUP: Background seed finished in %.0fms (restaurants=%d, dishes=%d)",
+                (time.perf_counter() - t0) * 1000,
+                restaurants,
+                dishes,
+            )
         except Exception:
-            logger.exception("STARTUP ERROR: Seed failed")
-            raise
+            app_state.seed_status = "error"
+            logger.exception("STARTUP ERROR: Background seed failed")
 
-        logger.info("STARTUP: MCP starting")
+    @asynccontextmanager
+    async def lifespan(app_instance: FastAPI):
+        t_start = time.perf_counter()
+        app_instance.state.app_ready = False
+        app_instance.state.data_ready = False
+        app_instance.state.seed_status = "disabled"
 
+        logger.info("STARTUP: Initializing MCP session manager")
         try:
             async with mcp.session_manager.run():
-                logger.info("STARTUP: MCP ready")
+                app_instance.state.app_ready = True
+                if config.AUTO_SEED:
+                    logger.info("STARTUP: AUTO_SEED enabled; starting seed in background thread")
+                    thread = threading.Thread(
+                        target=_run_background_seed,
+                        args=(app_instance.state,),
+                        name="twiggy-seed",
+                        daemon=True,
+                    )
+                    thread.start()
+                else:
+                    logger.info(
+                        "STARTUP: Skipping automatic seeding on boot "
+                        "(run `python -m app.seed` to initialize data)"
+                    )
+                logger.info(
+                    "STARTUP: App ready to accept connections in %.0fms",
+                    (time.perf_counter() - t_start) * 1000,
+                )
                 yield
-
         except Exception:
             logger.exception("STARTUP ERROR: MCP failed")
             raise
-
         finally:
+            app_instance.state.app_ready = False
             logger.info("SHUTDOWN: Application stopping")
 
     app = FastAPI(
         title="Twiggy Genie",
         lifespan=lifespan,
     )
+    app.state.app_ready = False
+    app.state.data_ready = False
+    app.state.seed_status = "disabled"
+
+    def require_data(request: Request) -> None:
+        """Fail fast with 503 if the DB or required dataset is unavailable."""
+        if getattr(request.app.state, "data_ready", False):
+            return
+        status = check_database()
+        if not status["database_ready"]:
+            raise HTTPException(
+                503,
+                "Database is temporarily unavailable. Please try again in a moment.",
+            )
+        if not status["data_ready"]:
+            seed_status = getattr(request.app.state, "seed_status", "disabled")
+            if seed_status == "running":
+                msg = "Menu data is still initializing. Please try again shortly."
+            else:
+                msg = (
+                    "Menu data is not initialized yet. "
+                    "Run `python -m app.seed` to load the dataset."
+                )
+            raise HTTPException(503, msg)
+        request.app.state.data_ready = True
 
     @app.exception_handler(DomainError)
     def domain_error(_request, exc: DomainError):
@@ -173,16 +229,72 @@ def create_app() -> FastAPI:
 
         return JSONResponse(exc.to_dict(), status)
 
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(SATimeoutError)
+    def db_unavailable(_request, exc):
+        logger.warning("DB UNAVAILABLE: %s", type(exc).__name__)
+        return JSONResponse(
+            {
+                "error": "DATABASE_UNAVAILABLE",
+                "message": "Database is temporarily unavailable. Please try again in a moment.",
+            },
+            status_code=503,
+        )
+
+    @app.exception_handler(ProgrammingError)
+    def db_schema_error(request: Request, exc):
+        request.app.state.data_ready = False
+        logger.warning("DB SCHEMA ERROR: %s", type(exc).__name__)
+        return JSONResponse(
+            {
+                "error": "DATABASE_NOT_INITIALIZED",
+                "message": "Database schema is not initialized yet. Run `python -m app.seed`.",
+            },
+            status_code=503,
+        )
+
+    def _health_payload(request: Request) -> dict:
+        app_ready = bool(getattr(request.app.state, "app_ready", False))
+        seed_status = getattr(request.app.state, "seed_status", "disabled")
+        db_status = check_database()
+        if db_status["data_ready"]:
+            request.app.state.data_ready = True
+        elif db_status["error"] in ("tables_missing", "empty_dataset"):
+            request.app.state.data_ready = False
+        overall = (
+            "healthy"
+            if app_ready and db_status["database_ready"] and db_status["data_ready"]
+            else "degraded"
+        )
+        return {
+            "status": overall,
+            "app_ready": app_ready,
+            "database_ready": db_status["database_ready"],
+            "data_ready": db_status["data_ready"],
+            "seed_status": seed_status,
+            "db_latency_ms": db_status["db_latency_ms"],
+            **({"reason": db_status["error"]} if db_status["error"] else {}),
+        }
+
     @app.get("/")
-    def health_check():
+    def root(request: Request):
         return {
             "status": "ok",
             "service": "Twiggy Genie API",
+            "app_ready": bool(getattr(request.app.state, "app_ready", False)),
         }
 
     @app.get("/health")
-    def health():
-        return {"status": "healthy"}
+    def health(request: Request):
+        """Lightweight liveness endpoint reporting app and DB readiness separately."""
+        return _health_payload(request)
+
+    @app.get("/health/ready")
+    def health_ready(request: Request):
+        """Strict readiness check: 200 only when app, DB, and dataset are ready."""
+        payload = _health_payload(request)
+        code = 200 if payload["status"] == "healthy" else 503
+        return JSONResponse(payload, status_code=code)
 
     @app.post("/api/auth/register", status_code=201)
     def register(body: Register):
@@ -195,40 +307,62 @@ def create_app() -> FastAPI:
 
     @app.post("/api/auth/login")
     def login(body: Credentials):
-        import time as _time
-        t0 = _time.perf_counter()
-        logger.info("LOGIN: request received for %s", body.email.split("@")[0] + "@…")
+        t0 = time.perf_counter()
+        email = body.email.strip().lower()
+        logger.info("LOGIN: request received for %s", email.split("@")[0] + "@…")
 
-        with session_scope() as db:
-            t1 = _time.perf_counter()
-            user = db.scalar(
-                select(User).where(
-                    User.email == body.email.lower()
-                )
+        # 1) Acquire DB connection separately from query execution so pool/network
+        #    latency is visible, and release the connection BEFORE bcrypt runs.
+        t_conn = time.perf_counter()
+        with engine.connect() as conn:
+            conn_ms = (time.perf_counter() - t_conn) * 1000
+            t_lookup = time.perf_counter()
+            row = conn.execute(
+                select(User.id, User.password_hash).where(User.email == email)
+            ).first()
+            lookup_ms = (time.perf_counter() - t_lookup) * 1000
+
+        if not row:
+            logger.info(
+                "LOGIN: unknown email (conn=%.0fms lookup=%.0fms total=%.0fms)",
+                conn_ms,
+                lookup_ms,
+                (time.perf_counter() - t0) * 1000,
             )
-            t2 = _time.perf_counter()
-            logger.info("LOGIN: db query %.0fms, user_found=%s",
-                        (t2 - t1) * 1000, user is not None)
+            raise HTTPException(401, "Wrong email or password")
 
-            if not user:
-                logger.info("LOGIN: unknown email, rejecting in %.0fms total",
-                            (_time.perf_counter() - t0) * 1000)
-                raise HTTPException(401, "Wrong email or password")
+        user_id, password_hash = row
 
-            pw_ok = verify_password(body.password, user.password_hash)
-            t3 = _time.perf_counter()
-            logger.info("LOGIN: bcrypt verify %.0fms, ok=%s",
-                        (t3 - t2) * 1000, pw_ok)
+        # 2) Verify password outside the DB transaction so slow bcrypt never holds
+        #    a pooled connection (critical with Supabase free-tier pool_size=3).
+        t_pw = time.perf_counter()
+        pw_ok = verify_password(body.password, password_hash)
+        pw_ms = (time.perf_counter() - t_pw) * 1000
 
-            if not pw_ok:
-                logger.info("LOGIN: bad password, rejecting in %.0fms total",
-                            (_time.perf_counter() - t0) * 1000)
-                raise HTTPException(401, "Wrong email or password")
+        if not pw_ok:
+            logger.info(
+                "LOGIN: bad password (conn=%.0fms lookup=%.0fms bcrypt=%.0fms total=%.0fms)",
+                conn_ms,
+                lookup_ms,
+                pw_ms,
+                (time.perf_counter() - t0) * 1000,
+            )
+            raise HTTPException(401, "Wrong email or password")
 
-            result = issue(user.id)
-            logger.info("LOGIN: success in %.0fms total",
-                        (_time.perf_counter() - t0) * 1000)
-            return result
+        # 3) Generate JWT token.
+        t_jwt = time.perf_counter()
+        result = issue(user_id)
+        jwt_ms = (time.perf_counter() - t_jwt) * 1000
+
+        logger.info(
+            "LOGIN: success (conn=%.0fms lookup=%.0fms bcrypt=%.0fms jwt=%.0fms total=%.0fms)",
+            conn_ms,
+            lookup_ms,
+            pw_ms,
+            jwt_ms,
+            (time.perf_counter() - t0) * 1000,
+        )
+        return result
 
     @app.get("/api/profile")
     def get_profile(user_id: int = Depends(current_user)):
@@ -417,6 +551,7 @@ def create_app() -> FastAPI:
         name: str,
         args: dict,
         user_id: int = Depends(current_user),
+        _data: None = Depends(require_data),
     ):
         """REST access to the same eight tools used by the web UI."""
 
@@ -429,6 +564,7 @@ def create_app() -> FastAPI:
     def chat_stream(
         body: ChatIn,
         user_id: int = Depends(current_user),
+        _data: None = Depends(require_data),
     ):
         if body.session_id:
             with session_scope() as db:

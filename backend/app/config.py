@@ -24,6 +24,9 @@ ORDER_STEP_SECONDS = int(os.getenv("ORDER_STEP_SECONDS", "60"))
 HIGH_VALUE_LIMIT = 2000
 
 ENFORCE_OPEN_HOURS = _flag("ENFORCE_OPEN_HOURS", "false")
+AUTO_SEED = _flag("AUTO_SEED", "false")
+SEED_BATCH_SIZE = max(1, int(os.getenv("SEED_BATCH_SIZE", "250")))
+DB_CONNECT_TIMEOUT = max(1, int(os.getenv("DB_CONNECT_TIMEOUT", "5")))
 EVAL_ENABLED = _flag("EVAL_ENABLED", "true")
 EVAL_SECRET = os.getenv("EVAL_SECRET", "")
 

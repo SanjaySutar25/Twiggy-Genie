@@ -83,7 +83,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
         </label>
         <input
           className={mode === "login" ? undefined : "auth-input"}
-          type="email" required autoComplete="email"
+          type="email" required autoComplete="email" disabled={busy}
           placeholder="you@example.com"
           value={creds.email}
           onChange={(e) => setCreds({ ...creds, email:e.target.value })}
@@ -101,7 +101,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
         <div style={{ position:"relative" }}>
           <input
             className={mode === "login" ? undefined : "auth-input"}
-            type={showPw ? "text" : "password"} required minLength={8}
+            type={showPw ? "text" : "password"} required minLength={8} disabled={busy}
             placeholder={mode === "register" ? "Min. 8 characters" : "Your password"}
             value={creds.password}
             onChange={(e) => setCreds({ ...creds, password:e.target.value })}
@@ -134,17 +134,25 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
       )}
 
       {notice && (
-        <div className={mode === "login" ? undefined : "auth-error"}
+        <div role={busy ? "status" : "alert"}
+          className={mode === "login" || busy ? undefined : "auth-error"}
           style={mode === "login" ? { display:"flex", gap:8, alignItems:"flex-start",
-            background:"#FDECEA", border:"1px solid rgba(217,48,37,.2)", borderRadius:10,
-            padding:"10px 12px", fontSize:12, color:"#D93025" } : undefined}>
-          <I.Warning /><span>{notice}</span>
+            background: busy ? "#FFF8E1" : "#FDECEA",
+            border: busy ? "1px solid rgba(230,126,34,.25)" : "1px solid rgba(217,48,37,.2)",
+            borderRadius:10, padding:"10px 12px", fontSize:12,
+            color: busy ? "#9A5B00" : "#D93025" }
+            : busy ? { display:"flex", gap:8, alignItems:"flex-start",
+              background:"rgba(255,248,225,.14)", border:"1px solid rgba(255,220,140,.35)",
+              borderRadius:10, padding:"10px 12px", fontSize:12, color:"#FFE5A3" } : undefined}>
+          {busy ? <div className="auth-spinner" style={mode === "login" ? { width:14, height:14, borderColor:"rgba(154,91,0,.25)", borderTopColor:"#9A5B00" } : { width:14, height:14 }} /> : <I.Warning />}
+          <span>{notice}</span>
         </div>
       )}
 
       <button
         type="submit"
         disabled={busy}
+        aria-busy={busy}
         className={mode === "login" ? "tw-btn" : "auth-btn"}
         style={mode === "login" ? { width:"100%", padding:"13px 0", fontSize:15 } : undefined}
       >
@@ -232,6 +240,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
               <div style={{ textAlign:"center", marginTop:20 }}>
                 <span style={{ fontSize:13, color:"#777" }}>Don't have an account?&nbsp;</span>
                 <button type="button"
+                  disabled={busy}
                   onClick={() => setMode("register")}
                   style={{ background:"none", border:"none", fontSize:13, fontWeight:600,
                     color:"#FF6B35", cursor:"pointer", textDecoration:"underline",
@@ -285,6 +294,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
         <div style={{ textAlign:"center", marginTop:20 }}>
           <span style={{ fontSize:13, color:"rgba(255,255,255,.5)" }}>Already have an account?&nbsp;</span>
           <button type="button"
+            disabled={busy}
             onClick={() => setMode("login")}
             style={{ background:"none", border:"none", fontSize:13, fontWeight:600,
               color:"#E8855F", cursor:"pointer", textDecoration:"underline",
@@ -822,6 +832,7 @@ export default function Home() {
   const [notice,        setNotice]       = useState("");
   const [profileNotice, setProfileNotice]= useState("");
   const session = useRef(null);
+  const authInFlight = useRef(false);
 
   /* Poll order status */
   useEffect(() => {
@@ -845,10 +856,11 @@ export default function Home() {
 
   const signIn = async (event) => {
     event.preventDefault();
-    if (busy) return;                     // prevent double-submit
+    if (authInFlight.current || busy) return;  // synchronous guard prevents duplicate submits
+    authInFlight.current = true;
     setBusy(true);
     setNotice("");
-    // Show cold-start warning after 4 s if still waiting
+    // Show warming-up status after 4 s if still waiting
     const coldTimer = setTimeout(
       () => setNotice("Connecting securely — the server may be warming up. Please wait…"),
       4000
@@ -859,7 +871,7 @@ export default function Home() {
       clearTimeout(coldTimer);
       setNotice("");
 
-      // Fetch profile + cart in parallel — saves ~100 ms locally, more on Render
+      // Fetch profile, cart, and sub-profiles in parallel
       const [p, cartData, profilesData] = await Promise.all([
         api("/api/profile", { token: access_token }),
         api("/api/tools/view_cart", { token: access_token, body: {} }),
@@ -872,8 +884,10 @@ export default function Home() {
       setToken(access_token);
     } catch (e) {
       clearTimeout(coldTimer);
-      setNotice(e.message);
+      setNotice(e.message || "Sign-in failed. Please try again.");
     } finally {
+      clearTimeout(coldTimer);
+      authInFlight.current = false;
       setBusy(false);
     }
   };
