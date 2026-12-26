@@ -27,7 +27,7 @@ from .security import (
     user_id_from_header,
     verify_password,
 )
-from .seed import seed
+from .seed import ensure_schema, seed
 from .services.errors import DomainError
 
 
@@ -134,12 +134,29 @@ def create_app() -> FastAPI:
     mcp = build_mcp()
     mcp_app = mcp.streamable_http_app()
 
+    def _run_background_schema(app_state) -> None:
+        app_state.schema_status = "running"
+        t0 = time.perf_counter()
+        logger.info("STARTUP: Background schema check starting")
+        try:
+            ensure_schema()
+            app_state.schema_status = "ready"
+            logger.info(
+                "STARTUP: Background schema check finished in %.0fms",
+                (time.perf_counter() - t0) * 1000,
+            )
+        except Exception:
+            app_state.schema_status = "error"
+            logger.exception("STARTUP ERROR: Background schema check failed")
+
     def _run_background_seed(app_state) -> None:
+        app_state.schema_status = "running"
         app_state.seed_status = "running"
         t0 = time.perf_counter()
         logger.info("STARTUP: Background seed starting")
         try:
             restaurants, dishes = seed()
+            app_state.schema_status = "ready"
             app_state.seed_status = "ready"
             app_state.data_ready = restaurants > 0 and dishes > 0
             logger.info(
@@ -149,6 +166,8 @@ def create_app() -> FastAPI:
                 dishes,
             )
         except Exception:
+            if app_state.schema_status == "running":
+                app_state.schema_status = "error"
             app_state.seed_status = "error"
             logger.exception("STARTUP ERROR: Background seed failed")
 
@@ -157,6 +176,7 @@ def create_app() -> FastAPI:
         t_start = time.perf_counter()
         app_instance.state.app_ready = False
         app_instance.state.data_ready = False
+        app_instance.state.schema_status = "disabled"
         app_instance.state.seed_status = "disabled"
 
         logger.info("STARTUP: Initializing MCP session manager")
@@ -165,17 +185,27 @@ def create_app() -> FastAPI:
                 app_instance.state.app_ready = True
                 if config.AUTO_SEED:
                     logger.info("STARTUP: AUTO_SEED enabled; starting seed in background thread")
-                    thread = threading.Thread(
+                    threading.Thread(
                         target=_run_background_seed,
                         args=(app_instance.state,),
                         name="twiggy-seed",
                         daemon=True,
+                    ).start()
+                elif config.AUTO_CREATE_TABLES:
+                    logger.info(
+                        "STARTUP: AUTO_CREATE_TABLES enabled; ensuring missing tables "
+                        "in background thread (no dataset seeding)"
                     )
-                    thread.start()
+                    threading.Thread(
+                        target=_run_background_schema,
+                        args=(app_instance.state,),
+                        name="twiggy-schema",
+                        daemon=True,
+                    ).start()
                 else:
                     logger.info(
-                        "STARTUP: Skipping automatic seeding on boot "
-                        "(run `python -m app.seed` to initialize data)"
+                        "STARTUP: Skipping automatic schema/seed on boot "
+                        "(run `python -m app.seed --schema-only` or `python -m app.seed`)"
                     )
                 logger.info(
                     "STARTUP: App ready to accept connections in %.0fms",
@@ -195,6 +225,7 @@ def create_app() -> FastAPI:
     )
     app.state.app_ready = False
     app.state.data_ready = False
+    app.state.schema_status = "disabled"
     app.state.seed_status = "disabled"
 
     def require_data(request: Request) -> None:
@@ -242,35 +273,86 @@ def create_app() -> FastAPI:
         )
 
     @app.exception_handler(ProgrammingError)
-    def db_schema_error(request: Request, exc):
-        request.app.state.data_ready = False
-        logger.warning("DB SCHEMA ERROR: %s", type(exc).__name__)
+    def db_schema_error(request: Request, exc: ProgrammingError):
+        orig = getattr(exc, "orig", None)
+        sqlstate = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
+        orig_type = type(orig).__name__ if orig is not None else type(exc).__name__
+        detail_line = (str(orig or exc).splitlines() or [""])[0][:200]
+        logger.warning(
+            "DB PROGRAMMING ERROR: type=%s sqlstate=%s detail=%s",
+            orig_type,
+            sqlstate,
+            detail_line,
+        )
+
+        is_missing_table = sqlstate == "42P01" or "no such table" in detail_line.lower()
+        is_missing_column = sqlstate == "42703" or "no such column" in detail_line.lower()
+
+        if is_missing_table:
+            request.app.state.data_ready = False
+            if getattr(request.app.state, "schema_status", "disabled") == "running":
+                return JSONResponse(
+                    {
+                        "error": "DATABASE_INITIALIZING",
+                        "message": "Database tables are being initialized. Please try again in a moment.",
+                    },
+                    status_code=503,
+                )
+            return JSONResponse(
+                {
+                    "error": "DATABASE_NOT_INITIALIZED",
+                    "message": (
+                        "Database schema is missing a required table. "
+                        "Check /health for missing_tables or run `python -m app.seed --schema-only`."
+                    ),
+                },
+                status_code=503,
+            )
+
+        if is_missing_column:
+            return JSONResponse(
+                {
+                    "error": "DATABASE_SCHEMA_MISMATCH",
+                    "message": "Database schema is missing an expected column. Check server logs for details.",
+                },
+                status_code=500,
+            )
+
         return JSONResponse(
             {
-                "error": "DATABASE_NOT_INITIALIZED",
-                "message": "Database schema is not initialized yet. Run `python -m app.seed`.",
+                "error": "DATABASE_QUERY_ERROR",
+                "message": "Database query error. Check server logs for details.",
             },
-            status_code=503,
+            status_code=500,
         )
 
     def _health_payload(request: Request) -> dict:
         app_ready = bool(getattr(request.app.state, "app_ready", False))
+        schema_status = getattr(request.app.state, "schema_status", "disabled")
         seed_status = getattr(request.app.state, "seed_status", "disabled")
         db_status = check_database()
-        if db_status["data_ready"]:
+        if db_status["schema_ready"] and db_status["data_ready"]:
             request.app.state.data_ready = True
         elif db_status["error"] in ("tables_missing", "empty_dataset"):
             request.app.state.data_ready = False
         overall = (
             "healthy"
-            if app_ready and db_status["database_ready"] and db_status["data_ready"]
+            if (
+                app_ready
+                and db_status["database_ready"]
+                and db_status["schema_ready"]
+                and db_status["data_ready"]
+            )
             else "degraded"
         )
         return {
             "status": overall,
             "app_ready": app_ready,
             "database_ready": db_status["database_ready"],
+            "schema_ready": db_status["schema_ready"],
+            "missing_tables": db_status["missing_tables"],
             "data_ready": db_status["data_ready"],
+            "schema_status": schema_status,
             "seed_status": seed_status,
             "db_latency_ms": db_status["db_latency_ms"],
             **({"reason": db_status["error"]} if db_status["error"] else {}),

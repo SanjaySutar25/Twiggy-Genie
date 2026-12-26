@@ -63,46 +63,80 @@ def session_scope():
         yield db
 
 
-def check_database() -> dict:
-    """Lightweight liveness/readiness check for database and seeded data.
+def _existing_tables(conn) -> set[str]:
+    """Single lightweight query to list existing tables in the default schema."""
+    if conn.dialect.name == "postgresql":
+        rows = conn.execute(
+            text(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema = current_schema()"
+            )
+        )
+        return {row[0] for row in rows}
+    if conn.dialect.name == "sqlite":
+        rows = conn.execute(
+            text("SELECT name FROM sqlite_master WHERE type = 'table'")
+        )
+        return {row[0] for row in rows}
+    from sqlalchemy import inspect
+    return set(inspect(conn).get_table_names())
 
-    Never raises and never runs seeding. Reports DB reachability and dataset
-    availability separately so /health stays fast and informative.
+
+def check_database() -> dict:
+    """Lightweight liveness/readiness check for DB, schema, and seeded data.
+
+    Never raises and never runs seeding. Reports DB reachability, missing
+    tables, and dataset availability separately so /health stays fast and
+    accurately diagnoses schema problems.
     """
+    from . import models  # noqa: F401 — ensure all tables are registered on Base.metadata
+
+    expected_tables = set(Base.metadata.tables.keys())
     t0 = time.perf_counter()
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
             latency_ms = round((time.perf_counter() - t0) * 1000, 1)
 
-            try:
-                has_restaurants = conn.execute(
-                    text("SELECT 1 FROM restaurants LIMIT 1")
-                ).first() is not None
-                has_dishes = conn.execute(
-                    text("SELECT 1 FROM dishes LIMIT 1")
-                ).first() is not None
-                data_ready = has_restaurants and has_dishes
-                data_reason = None if data_ready else "empty_dataset"
-            except ProgrammingError:
-                data_ready = False
-                data_reason = "tables_missing"
-            except OperationalError as exc:
-                if "no such table" in str(exc).lower():
+            existing = _existing_tables(conn)
+            missing_tables = sorted(expected_tables - existing)
+            schema_ready = len(missing_tables) == 0
+
+            data_ready = False
+            reason = None
+            if not schema_ready:
+                reason = "tables_missing"
+
+            if "restaurants" in existing and "dishes" in existing:
+                try:
+                    has_restaurants = conn.execute(
+                        text("SELECT 1 FROM restaurants LIMIT 1")
+                    ).first() is not None
+                    has_dishes = conn.execute(
+                        text("SELECT 1 FROM dishes LIMIT 1")
+                    ).first() is not None
+                    data_ready = has_restaurants and has_dishes
+                    if not data_ready and reason is None:
+                        reason = "empty_dataset"
+                except (ProgrammingError, OperationalError) as exc:
+                    if isinstance(exc, OperationalError) and "no such table" not in str(exc).lower():
+                        raise
                     data_ready = False
-                    data_reason = "tables_missing"
-                else:
-                    raise
+                    reason = "tables_missing"
 
             return {
                 "database_ready": True,
+                "schema_ready": schema_ready,
+                "missing_tables": missing_tables,
                 "data_ready": data_ready,
                 "db_latency_ms": latency_ms,
-                "error": data_reason,
+                "error": reason,
             }
     except (OperationalError, SATimeoutError):
         return {
             "database_ready": False,
+            "schema_ready": False,
+            "missing_tables": [],
             "data_ready": False,
             "db_latency_ms": None,
             "error": "database_unavailable",
@@ -110,6 +144,8 @@ def check_database() -> dict:
     except SQLAlchemyError:
         return {
             "database_ready": False,
+            "schema_ready": False,
+            "missing_tables": [],
             "data_ready": False,
             "db_latency_ms": None,
             "error": "database_error",
