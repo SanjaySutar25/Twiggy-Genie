@@ -16,7 +16,7 @@
  * Drawn on a 40×40 viewBox so it scales cleanly.
  */
 export function TwiggyGenieIcon({ size = 36, dark = false, style = {} }) {
-  const bg     = dark ? "rgba(255,255,255,0.12)" : "#FF6B35";
+  const bg     = dark ? "rgba(255,255,255,0.15)" : "#173F35";
   const stroke = "#fff";
 
   return (

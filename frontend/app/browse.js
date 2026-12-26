@@ -17,7 +17,7 @@ const CATEGORIES = [
 
 /* ── Tiny inline icons ─────────────────────────────────── */
 const StarSVG = () => (
-  <svg width="11" height="11" viewBox="0 0 12 12" fill="#F4511E">
+  <svg width="11" height="11" viewBox="0 0 12 12" fill="#D66B45">
     <path d="M6 1l1.39 2.81L10.5 4.24l-2.25 2.19.53 3.07L6 7.77l-2.78 1.73.53-3.07L1.5 4.24l3.11-.43z"/>
   </svg>
 );
@@ -56,11 +56,11 @@ function VegDot({ vegType }) {
     <span style={{
       display:"inline-flex", alignItems:"center", justifyContent:"center",
       width:14, height:14, borderRadius:2, flexShrink:0,
-      border:`1.5px solid ${isVeg ? "#239B70" : "#D93025"}`,
+      border:`1.5px solid ${isVeg ? "#2D6A4F" : "#C0392B"}`,
     }}>
       <span style={{
         width:7, height:7, borderRadius:"50%",
-        background: isVeg ? "#239B70" : "#D93025", display:"block",
+        background: isVeg ? "#2D6A4F" : "#C0392B", display:"block",
       }} />
     </span>
   );
@@ -94,7 +94,7 @@ function RestaurantCard({ r, onClick }) {
   return (
     <button onClick={onClick} style={{
       display:"block", width:"100%", textAlign:"left", padding:0,
-      background:"#fff", border:"1px solid #ECEAE6", borderRadius:16,
+      background:"#fff", border:"1px solid #E8E4DA", borderRadius:16,
       overflow:"hidden", cursor:"pointer", transition:"box-shadow .2s, transform .2s",
     }}
       onMouseEnter={(e) => { e.currentTarget.style.boxShadow="0 8px 24px rgba(0,0,0,.1)"; e.currentTarget.style.transform="translateY(-2px)"; }}
@@ -118,12 +118,12 @@ function RestaurantCard({ r, onClick }) {
       </div>
       {/* Info */}
       <div style={{ padding:"10px 14px 14px" }}>
-        <p style={{ fontWeight:700, fontSize:14, color:"#202124", marginBottom:3,
+        <p style={{ fontWeight:700, fontSize:14, color:"#242B27", marginBottom:3,
           whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{r.name}</p>
         <p style={{ fontSize:12, color:"#777", marginBottom:7 }}>{r.cuisine}</p>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
           <span style={{ display:"flex", alignItems:"center", gap:3,
-            fontSize:12, fontWeight:600, color:"#F4511E" }}>
+            fontSize:12, fontWeight:600, color:"#D66B45" }}>
             <StarSVG /> {r.rating}
           </span>
           {r.is_open && eta != null && (
@@ -135,7 +135,7 @@ function RestaurantCard({ r, onClick }) {
         </div>
         {/* Top matching dish snippet */}
         {r.matching_dishes?.[0] && (
-          <p style={{ marginTop:7, fontSize:11, color:"#AAAAAA",
+          <p style={{ marginTop:7, fontSize:11, color:"#A8A8A0",
             whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
             e.g. {r.matching_dishes[0].name} · ₹{r.matching_dishes[0].price}
           </p>
@@ -153,7 +153,7 @@ function DishRow({ dish, restaurantOpen, onAdd }) {
 
   return (
     <div style={{ display:"flex", alignItems:"center", gap:12,
-      padding:"12px 0", borderBottom:"1px solid #F5F4F1" }}>
+      padding:"12px 0", borderBottom:"1px solid #F3F0EA" }}>
       {/* Thumbnail */}
       <FoodImg src={getDishImage(name)} alt={name} width={60} height={60}
         style={{ borderRadius:10 }} />
@@ -161,17 +161,17 @@ function DishRow({ dish, restaurantOpen, onAdd }) {
       <div style={{ flex:1, minWidth:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:5, marginBottom:2 }}>
           {veg_type && <VegDot vegType={veg_type} />}
-          <p style={{ fontWeight:600, fontSize:13, color:"#202124",
+          <p style={{ fontWeight:600, fontSize:13, color:"#242B27",
             whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
             {name} {spiceLabel}
           </p>
         </div>
         {blocked_because.length > 0 && (
-          <p style={{ fontSize:11, color:"#D93025", marginBottom:2 }}>
+          <p style={{ fontSize:11, color:"#C0392B", marginBottom:2 }}>
             {blocked_because.join(", ")}
           </p>
         )}
-        <p style={{ fontWeight:700, fontSize:14, color:"#FF6B35" }}>₹{price}</p>
+        <p style={{ fontWeight:700, fontSize:14, color:"#D66B45" }}>₹{price}</p>
       </div>
       {/* Add button */}
       <button disabled={!canAdd} onClick={() => onAdd(dish.dish_id, 1)}
@@ -179,7 +179,7 @@ function DishRow({ dish, restaurantOpen, onAdd }) {
           flexShrink:0, padding:"7px 16px", borderRadius:8, fontSize:12,
           fontWeight:700, border:"none",
           cursor: canAdd ? "pointer" : "not-allowed",
-          background: canAdd ? "#FF6B35" : "#F5F4F1",
+          background: canAdd ? "#D66B45" : "#F3F0EA",
           color: canAdd ? "#fff" : "#BBBBBB",
           transition:"background .15s",
         }}>
@@ -242,7 +242,7 @@ export default function Browse({ tool, add }) {
           <BackSVG /> Back to restaurants
         </button>
 
-        <div style={{ background:"#fff", border:"1px solid #ECEAE6", borderRadius:16, overflow:"hidden" }}>
+        <div style={{ background:"#fff", border:"1px solid #E8E4DA", borderRadius:16, overflow:"hidden" }}>
           {/* Header photo */}
           <div style={{ position:"relative", height:148 }}>
             <FoodImg src={getCuisineImage(r.cuisine)} alt={r.name} width="100%" height={148} />
@@ -293,7 +293,7 @@ export default function Browse({ tool, add }) {
 
       {/* Category scroll */}
       <div style={{ marginBottom:16 }}>
-        <p style={{ fontSize:11, fontWeight:700, color:"#AAAAAA", textTransform:"uppercase",
+        <p style={{ fontSize:11, fontWeight:700, color:"#A8A8A0", textTransform:"uppercase",
           letterSpacing:".07em", marginBottom:8 }}>Categories</p>
         <div style={{ display:"flex", gap:6, overflowX:"auto", paddingBottom:4,
           scrollbarWidth:"none", WebkitOverflowScrolling:"touch" }}>
@@ -311,9 +311,9 @@ export default function Browse({ tool, add }) {
                 }}>
                 <div style={{
                   width:56, height:56, borderRadius:"50%", overflow:"hidden",
-                  border: active ? "2.5px solid #FF6B35" : "2.5px solid transparent",
-                  boxShadow: active ? "0 0 0 3px rgba(255,107,53,.18)" : "none",
-                  transition:"all .2s", background:"#F5F4F1",
+                  border: active ? "2.5px solid #D66B45" : "2.5px solid transparent",
+                  boxShadow: active ? "0 0 0 3px rgba(214,107,69,.18)" : "none",
+                  transition:"all .2s", background:"#F3F0EA",
                 }}>
                   {cat.cuisine ? (
                     <FoodImg src={getCuisineImage(cat.cuisine)} alt={cat.label} width={56} height={56} />
@@ -323,7 +323,7 @@ export default function Browse({ tool, add }) {
                   )}
                 </div>
                 <span style={{ fontSize:10, fontWeight:600, textAlign:"center", lineHeight:1.3,
-                  color: active ? "#FF6B35" : "#555" }}>{cat.label}</span>
+                  color: active ? "#D66B45" : "#555" }}>{cat.label}</span>
               </button>
             );
           })}
@@ -334,20 +334,20 @@ export default function Browse({ tool, add }) {
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
         <button onClick={() => setShowFilters(!showFilters)}
           style={{ display:"flex", alignItems:"center", gap:5, background:"none",
-            border:"1px solid #ECEAE6", borderRadius:8, padding:"5px 10px",
+            border:"1px solid #E8E4DA", borderRadius:8, padding:"5px 10px",
             fontSize:12, fontWeight:600, color:"#555", cursor:"pointer" }}>
           <FilterSVG /> Filters {showFilters ? "▲" : "▼"}
         </button>
         <label style={{ display:"flex", alignItems:"center", gap:6, fontSize:12,
           color:"#777", cursor:"pointer", userSelect:"none" }}>
-          <input type="checkbox" style={{ accentColor:"#FF6B35", width:"auto" }}
+          <input type="checkbox" style={{ accentColor:"#D66B45", width:"auto" }}
             checked={filters.open_only} onChange={setF("open_only")} />
           Open now
         </label>
       </div>
 
       {showFilters && (
-        <div className="fade-in" style={{ background:"#FAF9F6", border:"1px solid #ECEAE6",
+        <div className="fade-in" style={{ background:"#F8F5EF", border:"1px solid #E8E4DA",
           borderRadius:12, padding:14, marginBottom:12,
           display:"flex", flexDirection:"column", gap:8 }}>
           <select value={filters.max_price_band} onChange={setF("max_price_band")} aria-label="Price">
@@ -379,7 +379,7 @@ export default function Browse({ tool, add }) {
             <div style={{ textAlign:"center", padding:"32px 0" }}>
               <p style={{ fontSize:28, marginBottom:8 }}>🍽️</p>
               <p style={{ fontSize:14, fontWeight:600, color:"#555" }}>No restaurants found</p>
-              <p style={{ fontSize:12, color:"#AAAAAA", marginTop:4 }}>
+              <p style={{ fontSize:12, color:"#A8A8A0", marginTop:4 }}>
                 Try a different cuisine, turn off "Open now", or loosen the filters.
               </p>
             </div>
@@ -388,7 +388,7 @@ export default function Browse({ tool, add }) {
               {results.restaurants.map((r) => (
                 <RestaurantCard key={r.restaurant_id} r={r} onClick={() => openMenu(r)} />
               ))}
-              <p style={{ textAlign:"center", fontSize:11, color:"#AAAAAA", padding:"4px 0" }}>
+              <p style={{ textAlign:"center", fontSize:11, color:"#A8A8A0", padding:"4px 0" }}>
                 Showing {results.restaurants.length} of {results.total_matches} matches
               </p>
             </div>
@@ -397,7 +397,7 @@ export default function Browse({ tool, add }) {
       ) : (
         /* Hero banner shown before first search */
         <div className="fade-in" style={{
-          background:"linear-gradient(135deg,#1a0a00 0%,#3d1500 50%,#FF6B35 100%)",
+          background:"linear-gradient(135deg,#1a0a00 0%,#3d1500 50%,#D66B45 100%)",
           borderRadius:16, padding:24, textAlign:"center", color:"#fff", position:"relative", overflow:"hidden",
         }}>
           <div style={{ position:"absolute", inset:0, opacity:.07,
@@ -411,7 +411,7 @@ export default function Browse({ tool, add }) {
             Discover something delicious today
           </p>
           <button onClick={() => search("")}
-            style={{ background:"#fff", color:"#FF6B35", border:"none", borderRadius:99,
+            style={{ background:"#fff", color:"#D66B45", border:"none", borderRadius:99,
               padding:"10px 24px", fontWeight:700, fontSize:13, cursor:"pointer",
               position:"relative" }}>
             Explore Restaurants →

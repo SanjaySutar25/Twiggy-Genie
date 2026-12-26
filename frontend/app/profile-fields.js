@@ -24,7 +24,7 @@ export const EMPTY = {
   address: "", budget: null,
 };
 
-const label = "block text-[11px] font-semibold text-[#777] mb-1 uppercase tracking-wide";
+const label = "block text-[11px] font-semibold text-[#777D76] mb-1 uppercase tracking-wide";
 
 export default function ProfileFields({ value, onChange, compact = false }) {
   const set = (key, v) => onChange({ ...value, [key]: v });
@@ -74,8 +74,8 @@ export default function ProfileFields({ value, onChange, compact = false }) {
               className={[
                 "px-3 py-1.5 rounded-lg border text-xs font-medium transition-all",
                 value.diet === k
-                  ? "border-[#FF6B35] bg-[#FFF0EB] text-[#FF6B35]"
-                  : "border-[#ECEAE6] bg-white text-[#555] hover:border-[#FF6B35]/50",
+                  ? "border-[#D66B45] bg-[#F5E8E1] text-[#D66B45]"
+                  : "border-[#E8E4DA] bg-white text-[#555] hover:border-[#D66B45]/50",
               ].join(" ")}
             >
               {text}
@@ -107,8 +107,8 @@ export default function ProfileFields({ value, onChange, compact = false }) {
               className={[
                 "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all",
                 value.allergens.includes(id)
-                  ? "border-[#D93025] bg-[#FDECEA] text-[#D93025]"
-                  : "border-[#ECEAE6] bg-white text-[#777] hover:border-[#D93025]/40",
+                  ? "border-[#C0392B] bg-[#FDECEA] text-[#C0392B]"
+                  : "border-[#E8E4DA] bg-white text-[#777D76] hover:border-[#C0392B]/40",
               ].join(" ")}
             >
               {allergenLabel}
