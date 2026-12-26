@@ -36,6 +36,7 @@ CORS_ORIGINS = [
     for origin in os.getenv(
         "CORS_ORIGINS",
         "http://localhost:3000,http://localhost:3001,http://localhost:3005,"
+        "http://localhost:3006,"
         "https://twiggy-genie-ashy-xi.vercel.app"
     ).split(",")
     if origin.strip()

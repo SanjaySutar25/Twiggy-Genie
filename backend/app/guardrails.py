@@ -51,10 +51,32 @@ def dish_allergens(dish) -> set[str]:
 
 
 def limits_for(user, constraints: dict) -> dict:
-    """Combine the profile with limits stated in chat; the stricter rule wins."""
-    diets = {user.diet, *constraints.get("diets", [])}
+    """Combine the profile with limits stated in chat; the stricter rule wins.
+
+    If the user has an active UserProfile, its diet/allergens take precedence
+    over the main account fields.
+    """
+    # Lazily resolve active profile to avoid circular imports at module level
+    try:
+        from .db import session_scope
+        from .models import UserProfile
+        from sqlalchemy import select as _sel
+        with session_scope() as db:
+            active_p = db.scalar(
+                _sel(UserProfile).where(
+                    UserProfile.user_id == user.id,
+                    UserProfile.is_active.is_(True),
+                )
+            )
+        eff_diet      = active_p.diet      if active_p else user.diet
+        eff_allergens = active_p.allergens if active_p else user.allergens
+    except Exception:
+        eff_diet      = user.diet
+        eff_allergens = user.allergens
+
+    diets = {eff_diet, *constraints.get("diets", [])}
     return {"diets": diets,
-            "allergens": set(user.allergens) | set(constraints.get("allergens", []))}
+            "allergens": set(eff_allergens) | set(constraints.get("allergens", []))}
 
 
 def violations(dish, limits: dict) -> list[str]:

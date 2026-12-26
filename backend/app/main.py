@@ -18,7 +18,7 @@ from .agent.graph import chat
 from .db import session_scope
 from .guardrails import normalize_allergens, normalize_diet
 from .mcp_server import BearerAuth, build_mcp
-from .models import ChatSession, User
+from .models import ChatSession, User, UserProfile
 from .security import (
     create_token,
     hash_password,
@@ -195,23 +195,40 @@ def create_app() -> FastAPI:
 
     @app.post("/api/auth/login")
     def login(body: Credentials):
+        import time as _time
+        t0 = _time.perf_counter()
+        logger.info("LOGIN: request received for %s", body.email.split("@")[0] + "@…")
+
         with session_scope() as db:
+            t1 = _time.perf_counter()
             user = db.scalar(
                 select(User).where(
                     User.email == body.email.lower()
                 )
             )
+            t2 = _time.perf_counter()
+            logger.info("LOGIN: db query %.0fms, user_found=%s",
+                        (t2 - t1) * 1000, user is not None)
 
-            if not user or not verify_password(
-                body.password,
-                user.password_hash,
-            ):
-                raise HTTPException(
-                    401,
-                    "Wrong email or password",
-                )
+            if not user:
+                logger.info("LOGIN: unknown email, rejecting in %.0fms total",
+                            (_time.perf_counter() - t0) * 1000)
+                raise HTTPException(401, "Wrong email or password")
 
-            return issue(user.id)
+            pw_ok = verify_password(body.password, user.password_hash)
+            t3 = _time.perf_counter()
+            logger.info("LOGIN: bcrypt verify %.0fms, ok=%s",
+                        (t3 - t2) * 1000, pw_ok)
+
+            if not pw_ok:
+                logger.info("LOGIN: bad password, rejecting in %.0fms total",
+                            (_time.perf_counter() - t0) * 1000)
+                raise HTTPException(401, "Wrong email or password")
+
+            result = issue(user.id)
+            logger.info("LOGIN: success in %.0fms total",
+                        (_time.perf_counter() - t0) * 1000)
+            return result
 
     @app.get("/api/profile")
     def get_profile(user_id: int = Depends(current_user)):
@@ -265,6 +282,135 @@ def create_app() -> FastAPI:
                 profile,
             )
         )
+
+    # ── User Profiles (named sub-profiles under one account) ────────────────
+
+    class UserProfileIn(BaseModel):
+        profile_name: str = Field(min_length=1, max_length=80)
+        relationship: str = Field("", max_length=50)
+        diet: str = "veg"
+        allergens: list[str] = []
+        city: str | None = Field(None, max_length=50)
+        address: str = Field("", max_length=300)
+        budget: int | None = Field(None, gt=0)
+
+        _diet = field_validator("diet")(
+            classmethod(lambda cls, v: normalize_diet(v))
+        )
+        _allergens = field_validator("allergens")(
+            classmethod(lambda cls, v: normalize_allergens(v))
+        )
+
+    def _own_profile(db, user_id: int, profile_id: int) -> "UserProfile":
+        from sqlalchemy import select as _select
+        p = db.scalar(_select(UserProfile).where(
+            UserProfile.id == profile_id,
+            UserProfile.user_id == user_id,
+        ))
+        if not p:
+            raise HTTPException(404, "Profile not found")
+        return p
+
+    @app.get("/api/profiles")
+    def list_profiles(user_id: int = Depends(current_user)):
+        """Return all named profiles for the authenticated user."""
+        from sqlalchemy import select as _select
+        with session_scope() as db:
+            rows = db.scalars(
+                _select(UserProfile)
+                .where(UserProfile.user_id == user_id)
+                .order_by(UserProfile.created_at)
+            ).all()
+            return [_profile_view(p) for p in rows]
+
+    @app.post("/api/profiles", status_code=201)
+    def create_profile(body: UserProfileIn, user_id: int = Depends(current_user)):
+        """Create a new named profile under the authenticated account."""
+        from sqlalchemy import select as _select
+        with session_scope() as db:
+            # If this is the first profile, make it active automatically
+            existing_count = db.scalar(
+                _select(UserProfile).where(UserProfile.user_id == user_id)
+            )
+            is_first = existing_count is None
+            p = UserProfile(
+                user_id=user_id,
+                profile_name=body.profile_name,
+                relationship=body.relationship,
+                diet=body.diet,
+                allergens=body.allergens,
+                city=body.city,
+                address=body.address,
+                budget=body.budget,
+                is_active=is_first,
+            )
+            db.add(p)
+            db.flush()
+            return _profile_view(p)
+
+    @app.put("/api/profiles/{profile_id}")
+    def update_profile(
+        profile_id: int,
+        body: UserProfileIn,
+        user_id: int = Depends(current_user),
+    ):
+        with session_scope() as db:
+            p = _own_profile(db, user_id, profile_id)
+            p.profile_name = body.profile_name
+            p.relationship  = body.relationship
+            p.diet          = body.diet
+            p.allergens     = body.allergens
+            p.city          = body.city
+            p.address       = body.address
+            p.budget        = body.budget
+            return _profile_view(p)
+
+    @app.delete("/api/profiles/{profile_id}", status_code=204)
+    def delete_profile(profile_id: int, user_id: int = Depends(current_user)):
+        from sqlalchemy import select as _select
+        with session_scope() as db:
+            p = _own_profile(db, user_id, profile_id)
+            db.delete(p)
+            # If deleted profile was active, activate the most recent remaining one
+            db.flush()
+            if p.is_active:
+                remaining = db.scalar(
+                    _select(UserProfile)
+                    .where(UserProfile.user_id == user_id)
+                    .order_by(UserProfile.created_at.desc())
+                )
+                if remaining:
+                    remaining.is_active = True
+
+    @app.post("/api/profiles/{profile_id}/activate")
+    def activate_profile(profile_id: int, user_id: int = Depends(current_user)):
+        """Set a profile as the active one; deactivates all others."""
+        from sqlalchemy import select as _select
+        with session_scope() as db:
+            # Deactivate all first
+            for p in db.scalars(
+                _select(UserProfile).where(UserProfile.user_id == user_id)
+            ):
+                p.is_active = False
+            # Activate the requested one
+            target = _own_profile(db, user_id, profile_id)
+            target.is_active = True
+            return _profile_view(target)
+
+    def _profile_view(p: "UserProfile") -> dict:
+        return {
+            "id":           p.id,
+            "profile_name": p.profile_name,
+            "relationship": p.relationship,
+            "diet":         p.diet,
+            "allergens":    p.allergens,
+            "city":         p.city,
+            "address":      p.address,
+            "budget":       p.budget,
+            "is_active":    p.is_active,
+            "created_at":   p.created_at.isoformat(),
+            "updated_at":   p.updated_at.isoformat() if p.updated_at else None,
+        }
 
     @app.post("/api/tools/{name}")
     def run_tool(

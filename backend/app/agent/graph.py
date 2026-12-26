@@ -12,7 +12,7 @@ from langgraph.graph.message import add_messages
 from .. import config, tools
 from ..db import session_scope
 from ..guardrails import extract_constraints, merge_constraints
-from ..models import ChatSession, User
+from ..models import ChatSession, User, UserProfile
 from ..services import orders
 from ..services.errors import DomainError
 from . import offline
@@ -125,9 +125,28 @@ def chat(user_id: int, session_id: str | None, text: str, llm=None) -> Iterator[
             db.add(session)
             cart.constraints = {}
         cart.constraints = merge_constraints(cart.constraints, extract_constraints(text))
-        session_id, state, allergens = session.id, dict(session.state), set(user.allergens)
-        profile = f"Profile: diet={user.diet}, allergens={user.allergens}, city={user.city}, " \
-                  f"budget={user.budget}. Limits stated in chat: {cart.constraints}."
+
+        # Use the active UserProfile's diet/allergens if one is set,
+        # otherwise fall back to the main account fields.
+        from sqlalchemy import select as _sel
+        active_p = db.scalar(
+            _sel(UserProfile).where(
+                UserProfile.user_id == user_id,
+                UserProfile.is_active.is_(True),
+            )
+        )
+        eff_diet      = active_p.diet      if active_p else user.diet
+        eff_allergens = active_p.allergens if active_p else user.allergens
+        eff_city      = active_p.city      if active_p else user.city
+        eff_budget    = active_p.budget    if active_p else user.budget
+        profile_label = f" [{active_p.profile_name}]" if active_p else ""
+
+        session_id, state, allergens = session.id, dict(session.state), set(eff_allergens)
+        profile = (
+            f"Profile{profile_label}: diet={eff_diet}, allergens={eff_allergens}, "
+            f"city={eff_city}, budget={eff_budget}. "
+            f"Limits stated in chat: {cart.constraints}."
+        )
     yield {"type": "session", "session_id": session_id}
 
     history = state.get("history", [])

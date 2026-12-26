@@ -24,7 +24,29 @@ export const EMPTY = {
   address: "", budget: null,
 };
 
-const label = "block text-[11px] font-semibold text-[#777D76] mb-1 uppercase tracking-wide";
+/* ── Pill button styles — inline to guarantee rendering in Tailwind v4 ── */
+const dietPillBase = {
+  display: "inline-flex", alignItems: "center", justifyContent: "center",
+  padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 500,
+  border: "1.5px solid", cursor: "pointer", transition: "all .15s ease",
+  fontFamily: "inherit", lineHeight: 1.4,
+};
+const dietSelected   = { ...dietPillBase, background: "#FFF0EB", borderColor: "#FF6B35", color: "#FF6B35" };
+const dietUnselected = { ...dietPillBase, background: "#fff",    borderColor: "#ECEAE6", color: "#555" };
+
+const allergenPillBase = {
+  display: "inline-flex", alignItems: "center", justifyContent: "center",
+  padding: "4px 11px", borderRadius: 99, fontSize: 11, fontWeight: 600,
+  border: "1.5px solid", cursor: "pointer", transition: "all .15s ease",
+  fontFamily: "inherit", lineHeight: 1.5,
+};
+const allergenSelected   = { ...allergenPillBase, background: "#FDECEA", borderColor: "#D93025", color: "#D93025" };
+const allergenUnselected = { ...allergenPillBase, background: "#fff",    borderColor: "#ECEAE6", color: "#777" };
+
+const fieldLabel = {
+  display: "block", fontSize: 11, fontWeight: 600, color: "#777",
+  marginBottom: 4, textTransform: "uppercase", letterSpacing: ".06em",
+};
 
 export default function ProfileFields({ value, onChange, compact = false }) {
   const set = (key, v) => onChange({ ...value, [key]: v });
@@ -35,19 +57,19 @@ export default function ProfileFields({ value, onChange, compact = false }) {
         : [...value.allergens, a]);
 
   return (
-    <div className="space-y-3">
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
 
-      {/* Name + City on one row */}
-      <div className={compact ? "space-y-3" : "grid grid-cols-2 gap-3"}>
+      {/* Name + City */}
+      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "1fr 1fr", gap: 10 }}>
         <div>
-          <label className={label}>Name</label>
+          <label style={fieldLabel}>Name</label>
           <input
             type="text" placeholder="Your name" value={value.name}
             onChange={(e) => set("name", e.target.value)} aria-label="Name"
           />
         </div>
         <div>
-          <label className={label}>City</label>
+          <label style={fieldLabel}>City</label>
           <select value={value.city || ""} onChange={(e) => set("city", e.target.value)} aria-label="City">
             {CITIES.map((c) => <option key={c}>{c}</option>)}
           </select>
@@ -56,7 +78,7 @@ export default function ProfileFields({ value, onChange, compact = false }) {
 
       {/* Address */}
       <div>
-        <label className={label}>Delivery Address</label>
+        <label style={fieldLabel}>Delivery Address</label>
         <input
           type="text" placeholder="House / flat, street, landmark"
           value={value.address} onChange={(e) => set("address", e.target.value)}
@@ -64,19 +86,29 @@ export default function ProfileFields({ value, onChange, compact = false }) {
         />
       </div>
 
-      {/* Diet selector — compact pill row */}
+      {/* ── Dietary Preference — single select ── */}
       <div>
-        <label className={label}>Dietary Preference</label>
-        <div className="flex flex-wrap gap-1.5">
+        <label style={fieldLabel}>Dietary Preference</label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 2 }}>
           {Object.entries(DIETS).map(([k, text]) => (
             <button
-              key={k} type="button" onClick={() => set("diet", k)}
-              className={[
-                "px-3 py-1.5 rounded-lg border text-xs font-medium transition-all",
-                value.diet === k
-                  ? "border-[#D66B45] bg-[#F5E8E1] text-[#D66B45]"
-                  : "border-[#E8E4DA] bg-white text-[#555] hover:border-[#D66B45]/50",
-              ].join(" ")}
+              key={k}
+              type="button"
+              onClick={() => set("diet", k)}
+              data-sel={value.diet === k ? "true" : undefined}
+              style={value.diet === k ? dietSelected : dietUnselected}
+              onMouseEnter={(e) => {
+                if (value.diet !== k) {
+                  e.currentTarget.style.borderColor = "#FF6B35";
+                  e.currentTarget.style.color = "#FF6B35";
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (value.diet !== k) {
+                  e.currentTarget.style.borderColor = "#ECEAE6";
+                  e.currentTarget.style.color = "#555";
+                }
+              }}
             >
               {text}
             </button>
@@ -84,10 +116,10 @@ export default function ProfileFields({ value, onChange, compact = false }) {
         </div>
       </div>
 
-      {/* Budget — only in full mode */}
+      {/* Budget — full mode only */}
       {!compact && (
         <div>
-          <label className={label}>Default Budget (₹)</label>
+          <label style={fieldLabel}>Default Budget (₹)</label>
           <input
             type="number" min="1" placeholder="e.g. 500"
             value={value.budget || ""}
@@ -97,23 +129,36 @@ export default function ProfileFields({ value, onChange, compact = false }) {
         </div>
       )}
 
-      {/* Allergens */}
+      {/* ── Allergens — multi select ── */}
       <div>
-        <label className={label}>Allergens to Avoid</label>
-        <div className="flex flex-wrap gap-1.5">
-          {ALLERGENS.map(({ id, label: allergenLabel }) => (
-            <button
-              key={id} type="button" onClick={() => toggle(id)}
-              className={[
-                "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all",
-                value.allergens.includes(id)
-                  ? "border-[#C0392B] bg-[#FDECEA] text-[#C0392B]"
-                  : "border-[#E8E4DA] bg-white text-[#777D76] hover:border-[#C0392B]/40",
-              ].join(" ")}
-            >
-              {allergenLabel}
-            </button>
-          ))}
+        <label style={fieldLabel}>Allergens to Avoid</label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
+          {ALLERGENS.map(({ id, label: allergenLabel }) => {
+            const isSelected = value.allergens.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => toggle(id)}
+                data-sel={isSelected ? "allergen" : undefined}
+                style={isSelected ? allergenSelected : allergenUnselected}
+                onMouseEnter={(e) => {
+                  if (!isSelected) {
+                    e.currentTarget.style.borderColor = "rgba(217,48,37,.5)";
+                    e.currentTarget.style.color = "#D93025";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!isSelected) {
+                    e.currentTarget.style.borderColor = "#ECEAE6";
+                    e.currentTarget.style.color = "#777";
+                  }
+                }}
+              >
+                {allergenLabel}
+              </button>
+            );
+          })}
         </div>
       </div>
 

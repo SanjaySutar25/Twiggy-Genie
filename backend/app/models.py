@@ -84,3 +84,20 @@ class ChatSession(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     state: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class UserProfile(Base):
+    """Named sub-profiles under one account (e.g. Me, Parents, Friend)."""
+    __tablename__ = "user_profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    profile_name: Mapped[str] = mapped_column(String(80))
+    relationship: Mapped[str] = mapped_column(String(50), default="")
+    diet: Mapped[str] = mapped_column(String(12), default="veg")
+    allergens: Mapped[list] = mapped_column(JSON, default=list)
+    city: Mapped[str | None] = mapped_column(String(50))
+    address: Mapped[str] = mapped_column(String(300), default="")
+    budget: Mapped[int | None]
+    is_active: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

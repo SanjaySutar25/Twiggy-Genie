@@ -5,6 +5,7 @@ import Browse from "./browse";
 import ProfileFields, { EMPTY } from "./profile-fields";
 import { getDishImage } from "../lib/images";
 import { TwiggyGenieIcon, TwiggyGenieLogo } from "./logo";
+import ProfilesPanel, { ActiveProfileBadge } from "./profiles";
 
 /* ═══ ICONS ═══ */
 const I = {
@@ -112,7 +113,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
             aria-label={showPw ? "Hide password" : "Show password"}
             style={{ position:"absolute", right:14, top:"50%", transform:"translateY(-50%)",
               background:"none", border:"none", cursor:"pointer", padding:4,
-              color: mode === "login" ? "#A8A8A0" : "rgba(255,255,255,.5)",
+              color: mode === "login" ? "#AAAAAA" : "rgba(255,255,255,.5)",
               display:"flex", alignItems:"center" }}>
             {showPw ? eyeOff : eyeOn}
           </button>
@@ -120,7 +121,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
       </div>
 
       {mode === "register" && (
-        <div style={{ borderTop:`1px solid ${mode === "login" ? "#E8E4DA" : "rgba(255,255,255,.12)"}`,
+        <div style={{ borderTop:`1px solid ${mode === "login" ? "#ECEAE6" : "rgba(255,255,255,.12)"}`,
           paddingTop:14 }}>
           <p style={{ fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:".07em",
             marginBottom:12, color: mode === "login" ? "#777" : "rgba(255,255,255,.45)" }}>
@@ -136,7 +137,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
         <div className={mode === "login" ? undefined : "auth-error"}
           style={mode === "login" ? { display:"flex", gap:8, alignItems:"flex-start",
             background:"#FDECEA", border:"1px solid rgba(217,48,37,.2)", borderRadius:10,
-            padding:"10px 12px", fontSize:12, color:"#C0392B" } : undefined}>
+            padding:"10px 12px", fontSize:12, color:"#D93025" } : undefined}>
           <I.Warning /><span>{notice}</span>
         </div>
       )}
@@ -218,7 +219,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
 
             <div className="signin-card">
               <div style={{ marginBottom:24 }}>
-                <h2 style={{ fontSize:24, fontWeight:800, color:"#242B27", letterSpacing:"-0.02em" }}>
+                <h2 style={{ fontSize:24, fontWeight:800, color:"#202124", letterSpacing:"-0.02em" }}>
                   Welcome back
                 </h2>
                 <p style={{ fontSize:13, color:"#777", marginTop:5 }}>
@@ -233,7 +234,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
                 <button type="button"
                   onClick={() => setMode("register")}
                   style={{ background:"none", border:"none", fontSize:13, fontWeight:600,
-                    color:"#D66B45", cursor:"pointer", textDecoration:"underline",
+                    color:"#FF6B35", cursor:"pointer", textDecoration:"underline",
                     textUnderlineOffset:3 }}>
                   Create account
                 </button>
@@ -310,14 +311,14 @@ function ToolCall({ t }) {
   const blocked = done && t.result?.error;
   return (
     <div style={{ borderRadius:8, border:"1px solid", fontSize:11, overflow:"hidden",
-      borderColor: blocked ? "rgba(217,48,37,.3)" : done ? "rgba(35,155,112,.3)" : "#E8E4DA",
-      background:   blocked ? "#FDECEA" : done ? "#E6F4EF" : "#F8F5EF" }}>
+      borderColor: blocked ? "rgba(217,48,37,.3)" : done ? "rgba(35,155,112,.3)" : "#ECEAE6",
+      background:   blocked ? "#FDECEA" : done ? "#E6F4EF" : "#FAF9F6" }}>
       <button onClick={() => setOpen(!open)}
         style={{ width:"100%", display:"flex", alignItems:"center", gap:8, padding:"6px 10px",
           background:"none", border:"none", fontSize:11, fontWeight:600, textAlign:"left", cursor:"pointer" }}>
-        {!done ? <I.Spin /> : blocked ? <span style={{ color:"#C0392B" }}>✗</span> : <span style={{ color:"#2D6A4F" }}>✓</span>}
+        {!done ? <I.Spin /> : blocked ? <span style={{ color:"#D93025" }}>✗</span> : <span style={{ color:"#239B70" }}>✓</span>}
         <span style={{ flex:1, color:"#555", fontFamily:"monospace" }}>{t.name.replace(/_/g," ")}</span>
-        <span style={{ color:"#A8A8A0" }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color:"#AAAAAA" }}>{open ? "▲" : "▼"}</span>
       </button>
       {open && (
         <pre style={{ padding:"0 10px 8px", fontSize:9.5, color:"#777", overflow:"auto",
@@ -349,7 +350,7 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
     <div className="genie-panel">
       {/* Header */}
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
-        padding:"14px 20px", borderBottom:"1px solid #E8E4DA", flexShrink:0 }}>
+        padding:"14px 20px", borderBottom:"1px solid #ECEAE6", flexShrink:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
           <div style={{ position:"relative" }}>
             <div style={{ width:38, height:38, borderRadius:12,
@@ -358,11 +359,11 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
               <TwiggyGenieIcon size={22} dark />
             </div>
             <span style={{ position:"absolute", bottom:-1, right:-1, width:10, height:10,
-              background:"#2D6A4F", border:"2px solid #fff", borderRadius:"50%" }} />
+              background:"#239B70", border:"2px solid #fff", borderRadius:"50%" }} />
           </div>
           <div>
             <p style={{ fontWeight:700, fontSize:14, lineHeight:1.2 }}>Genie</p>
-            <p style={{ fontSize:10, color:"#2D6A4F", fontWeight:600 }}>Online · your AI food assistant</p>
+            <p style={{ fontSize:10, color:"#239B70", fontWeight:600 }}>Online · your AI food assistant</p>
           </div>
         </div>
         <button onClick={onNewChat} disabled={busy} className="tw-btn-ghost" style={{ fontSize:12 }}>
@@ -377,7 +378,7 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
             alignItems:"center", justifyContent:"center", textAlign:"center", gap:16, padding:12, minHeight:200 }}>
             <div style={{ width:56, height:56, borderRadius:16,
               background:"linear-gradient(135deg,#173F35,#1F5445)",
-              display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 8px 24px rgba(214,107,69,.3)" }}>
+              display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 8px 24px rgba(255,107,53,.3)" }}>
               <TwiggyGenieIcon size={30} dark />
             </div>
             <div>
@@ -388,10 +389,10 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
               {SUGGESTED.map((s) => (
                 <button key={s.text} onClick={() => onSend(s.text)}
                   style={{ display:"flex", alignItems:"center", gap:12, textAlign:"left",
-                    background:"#F8F5EF", border:"1px solid #E8E4DA", borderRadius:12,
+                    background:"#FAF9F6", border:"1px solid #ECEAE6", borderRadius:12,
                     padding:"10px 14px", fontSize:13, color:"#555", cursor:"pointer", width:"100%", transition:"all .15s" }}
-                  onMouseEnter={(e)=>{ e.currentTarget.style.borderColor="rgba(214,107,69,.5)"; e.currentTarget.style.background="#F5E8E1"; }}
-                  onMouseLeave={(e)=>{ e.currentTarget.style.borderColor="#E8E4DA"; e.currentTarget.style.background="#F8F5EF"; }}>
+                  onMouseEnter={(e)=>{ e.currentTarget.style.borderColor="rgba(255,107,53,.5)"; e.currentTarget.style.background="#FFF0EB"; }}
+                  onMouseLeave={(e)=>{ e.currentTarget.style.borderColor="#ECEAE6"; e.currentTarget.style.background="#FAF9F6"; }}>
                   <span style={{ fontSize:16 }}>{s.icon}</span>
                   <span>{s.text}</span>
                 </button>
@@ -426,7 +427,7 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
       {/* Tool trace — collapsible, doesn't push input off screen */}
       {trace.length > 0 && (
         <details className="genie-trace">
-          <summary style={{ padding:"8px 20px", fontSize:11, color:"#A8A8A0", cursor:"pointer", userSelect:"none" }}>
+          <summary style={{ padding:"8px 20px", fontSize:11, color:"#AAAAAA", cursor:"pointer", userSelect:"none" }}>
             ⚙ {trace.length} tool call{trace.length !== 1 ? "s" : ""} · click to inspect
           </summary>
           <div style={{ padding:"0 20px 12px", display:"flex", flexDirection:"column", gap:6 }}>
@@ -449,9 +450,9 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
         <button type="submit" disabled={busy || !text.trim()}
           style={{ width:44, height:44, borderRadius:12, border:"none", flexShrink:0,
             display:"flex", alignItems:"center", justifyContent:"center",
-            background: busy || !text.trim() ? "#DDDDDD" : "#D66B45",
+            background: busy || !text.trim() ? "#DDDDDD" : "#FF6B35",
             color:"#fff", cursor: busy || !text.trim() ? "not-allowed" : "pointer",
-            boxShadow: busy || !text.trim() ? "none" : "0 2px 8px rgba(214,107,69,.4)",
+            boxShadow: busy || !text.trim() ? "none" : "0 2px 8px rgba(255,107,53,.4)",
             transition:"all .15s" }}>
           {busy ? <I.Spin /> : <I.Send />}
         </button>
@@ -491,7 +492,7 @@ function CartPanel({ cart, preview, order, busy, notice, onAdd, onPreview, onCon
       {notice && (
         <div className="fade-in" style={{ display:"flex", gap:8, alignItems:"flex-start",
           background:"#FDECEA", border:"1px solid rgba(217,48,37,.2)", borderRadius:12,
-          padding:"10px 12px", fontSize:12, color:"#C0392B" }}>
+          padding:"10px 12px", fontSize:12, color:"#D93025" }}>
           <I.Warning /><span>{notice}</span>
         </div>
       )}
@@ -504,7 +505,7 @@ function CartPanel({ cart, preview, order, busy, notice, onAdd, onPreview, onCon
 
         {cart?.restaurant_name && (
           <div style={{ display:"flex", alignItems:"center", gap:6, fontSize:12, color:"#777",
-            background:"#F8F5EF", borderRadius:9, padding:"7px 10px" }}>
+            background:"#FAF9F6", borderRadius:9, padding:"7px 10px" }}>
             <I.MapPin />
             <span style={{ fontWeight:600, flex:1, minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
               {cart.restaurant_name}
@@ -521,34 +522,34 @@ function CartPanel({ cart, preview, order, busy, notice, onAdd, onPreview, onCon
           <div style={{ textAlign:"center", padding:"20px 0" }}>
             <p style={{ fontSize:26, marginBottom:6 }}>🛒</p>
             <p style={{ fontSize:13, color:"#777" }}>Your cart is empty</p>
-            <p style={{ fontSize:11.5, color:"#A8A8A0", marginTop:3 }}>Ask Genie or browse restaurants</p>
+            <p style={{ fontSize:11.5, color:"#AAAAAA", marginTop:3 }}>Ask Genie or browse restaurants</p>
           </div>
         ) : (
           <div>
             {items.map((item) => (
               <div key={item.dish_id} style={{ display:"flex", alignItems:"center", gap:10,
-                padding:"9px 0", borderBottom:"1px solid #F3F0EA" }}>
+                padding:"9px 0", borderBottom:"1px solid #F5F4F1" }}>
                 <CartThumb name={item.name} />
                 <div style={{ flex:1, minWidth:0 }}>
                   <p style={{ fontSize:13, fontWeight:600, whiteSpace:"nowrap",
                     overflow:"hidden", textOverflow:"ellipsis" }}>{item.name}</p>
                   <p style={{ fontSize:11, color:"#777" }}>₹{item.unit_price ?? Math.round(item.line_total / item.quantity)} each</p>
                   {item.blocked_because?.length > 0 && (
-                    <p style={{ fontSize:10.5, color:"#C0392B" }}>{item.blocked_because.join(", ")}</p>
+                    <p style={{ fontSize:10.5, color:"#D93025" }}>{item.blocked_because.join(", ")}</p>
                   )}
                 </div>
                 {/* Qty controls */}
                 <div style={{ display:"flex", alignItems:"center", gap:5, flexShrink:0 }}>
                   <button onClick={() => onAdd(item.dish_id, item.quantity - 1)}
                     aria-label={`Remove one ${item.name}`}
-                    style={{ width:26, height:26, borderRadius:7, border:"1px solid #E8E4DA",
+                    style={{ width:26, height:26, borderRadius:7, border:"1px solid #ECEAE6",
                       background:"#fff", display:"flex", alignItems:"center", justifyContent:"center", padding:0, cursor:"pointer" }}>
                     <I.Minus />
                   </button>
                   <span style={{ width:22, textAlign:"center", fontSize:13, fontWeight:700 }}>{item.quantity}</span>
                   <button onClick={() => onAdd(item.dish_id, item.quantity + 1)}
                     aria-label={`Add one more ${item.name}`}
-                    style={{ width:26, height:26, borderRadius:7, border:"1px solid #E8E4DA",
+                    style={{ width:26, height:26, borderRadius:7, border:"1px solid #ECEAE6",
                       background:"#fff", display:"flex", alignItems:"center", justifyContent:"center", padding:0, cursor:"pointer" }}>
                     <I.Plus />
                   </button>
@@ -559,38 +560,38 @@ function CartPanel({ cart, preview, order, busy, notice, onAdd, onPreview, onCon
         )}
 
         {cart?.warnings?.map((w) => (
-          <div key={w} style={{ display:"flex", gap:6, fontSize:11.5, color:"#D66B45",
-            background:"#F5E8E1", borderRadius:9, padding:"8px 10px" }}>
+          <div key={w} style={{ display:"flex", gap:6, fontSize:11.5, color:"#FF6B35",
+            background:"#FFF0EB", borderRadius:9, padding:"8px 10px" }}>
             <I.Warning /><span>{w}</span>
           </div>
         ))}
 
         {itemCount > 0 && (
-          <div style={{ borderTop:"1px solid #E8E4DA", paddingTop:10, display:"flex", flexDirection:"column", gap:5 }}>
+          <div style={{ borderTop:"1px solid #ECEAE6", paddingTop:10, display:"flex", flexDirection:"column", gap:5 }}>
             <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, color:"#777" }}>
               <span>Subtotal</span><span>₹{cart.total}</span>
             </div>
             <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, color:"#777" }}>
               <span style={{ display:"flex", alignItems:"center", gap:4 }}><I.Bike /> Delivery</span>
-              <span style={{ color:"#2D6A4F", fontWeight:600 }}>Free</span>
+              <span style={{ color:"#239B70", fontWeight:600 }}>Free</span>
             </div>
             <div style={{ display:"flex", justifyContent:"space-between", fontWeight:700, fontSize:15,
-              borderTop:"1px solid #E8E4DA", marginTop:4, paddingTop:8 }}>
-              <span>Total</span><span style={{ color:"#D66B45" }}>₹{cart.total}</span>
+              borderTop:"1px solid #ECEAE6", marginTop:4, paddingTop:8 }}>
+              <span>Total</span><span style={{ color:"#FF6B35" }}>₹{cart.total}</span>
             </div>
           </div>
         )}
 
         {preview ? (
           <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-            <div style={{ background:"#F8F5EF", border:"1px solid #E8E4DA", borderRadius:12, padding:12, fontSize:12 }}>
+            <div style={{ background:"#FAF9F6", border:"1px solid #ECEAE6", borderRadius:12, padding:12, fontSize:12 }}>
               <div style={{ display:"flex", gap:6, alignItems:"flex-start", color:"#777",
                 marginBottom: preview.needs_extra_confirmation ? 8 : 0 }}>
                 <I.MapPin /><span>{preview.address || "No address saved — add one in Profile"}</span>
               </div>
               {preview.needs_extra_confirmation && (
-                <div style={{ display:"flex", gap:6, alignItems:"flex-start", color:"#D66B45",
-                  background:"#F5E8E1", borderRadius:8, padding:"6px 8px" }}>
+                <div style={{ display:"flex", gap:6, alignItems:"flex-start", color:"#FF6B35",
+                  background:"#FFF0EB", borderRadius:8, padding:"6px 8px" }}>
                   <I.Warning /><span>{preview.extra_confirmation_reasons?.join(" and ")}</span>
                 </div>
               )}
@@ -633,21 +634,21 @@ function OrderTracker({ order, onCancel, busy }) {
 
       {!cancelled && (
         <div style={{ position:"relative", paddingTop:4, paddingBottom:4 }}>
-          <div style={{ position:"absolute", left:11, right:11, top:13, height:2, background:"#E8E4DA", borderRadius:9 }}>
-            <div style={{ height:"100%", width:`${pct}%`, background:"#D66B45", borderRadius:9, transition:"width .7s" }} />
+          <div style={{ position:"absolute", left:11, right:11, top:13, height:2, background:"#ECEAE6", borderRadius:9 }}>
+            <div style={{ height:"100%", width:`${pct}%`, background:"#FF6B35", borderRadius:9, transition:"width .7s" }} />
           </div>
           <div style={{ display:"flex", justifyContent:"space-between", position:"relative" }}>
             {ORDER_STEPS.map((step, i) => (
               <div key={step.key} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:5, width:"20%" }}>
                 <div style={{ width:22, height:22, borderRadius:"50%", border:"2px solid",
                   display:"flex", alignItems:"center", justifyContent:"center", background:"#fff",
-                  borderColor: i < idx ? "#2D6A4F" : i === idx ? "#D66B45" : "#E8E4DA",
-                  fontSize:10, color: i < idx ? "#2D6A4F" : "#fff" }}>
+                  borderColor: i < idx ? "#239B70" : i === idx ? "#FF6B35" : "#ECEAE6",
+                  fontSize:10, color: i < idx ? "#239B70" : "#fff" }}>
                   {i < idx && <I.Check />}
-                  {i === idx && <span style={{ width:7, height:7, borderRadius:"50%", background:"#D66B45", display:"block" }} />}
+                  {i === idx && <span style={{ width:7, height:7, borderRadius:"50%", background:"#FF6B35", display:"block" }} />}
                 </div>
                 <span style={{ fontSize:9, fontWeight:600, textAlign:"center", lineHeight:1.25,
-                  color: i === idx ? "#D66B45" : i < idx ? "#2D6A4F" : "#C9C7C3" }}>
+                  color: i === idx ? "#FF6B35" : i < idx ? "#239B70" : "#C9C7C3" }}>
                   {step.label}
                 </span>
               </div>
@@ -668,7 +669,7 @@ function OrderTracker({ order, onCancel, busy }) {
 /* ══════════════════════════════════════════════════════
    DESKTOP SIDEBAR (inside shell-sidebar)
 ══════════════════════════════════════════════════════ */
-function DesktopSidebar({ editProfile, desktopTab, setDesktopTab, cartCount, onLogout }) {
+function DesktopSidebar({ editProfile, desktopTab, setDesktopTab, cartCount, onLogout, profiles, setProfiles, token }) {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
 
@@ -679,26 +680,30 @@ function DesktopSidebar({ editProfile, desktopTab, setDesktopTab, cartCount, onL
         <TwiggyGenieLogo size={36} dark={false} />
       </div>
 
+      {/* Active profile badge */}
+      <ActiveProfileBadge profiles={profiles} onManage={() => setDesktopTab("profiles")} />
+
       {/* Nav */}
       <nav style={{ display:"flex", flexDirection:"column", gap:4, flexShrink:0 }}>
         {[
-          { id:"browse",  label:"Discover",   icon:<I.Home />    },
-          { id:"genie",   label:"Ask Genie",  icon:<I.Sparkle /> },
-          { id:"cart",    label:"My Cart",    icon:<I.Cart />,   badge:cartCount },
-          { id:"profile", label:"Profile",    icon:<I.User />    },
+          { id:"browse",   label:"Discover",   icon:<I.Home />    },
+          { id:"genie",    label:"Ask Genie",  icon:<I.Sparkle /> },
+          { id:"cart",     label:"My Cart",    icon:<I.Cart />,   badge:cartCount },
+          { id:"profiles", label:"Profiles",   icon:<I.User />    },
+          { id:"profile",  label:"Settings",   icon:<I.Bell />    },
         ].map(({ id, label, icon, badge }) => (
           <button key={id} onClick={() => setDesktopTab(id)}
             style={{ display:"flex", alignItems:"center", gap:10, padding:"9px 12px", borderRadius:9,
               border:"none", cursor:"pointer", textAlign:"left", width:"100%", transition:"all .15s",
-              background: desktopTab === id ? "#F5E8E1" : "transparent",
-              color: desktopTab === id ? "#D66B45" : "#555",
+              background: desktopTab === id ? "#FFF0EB" : "transparent",
+              color: desktopTab === id ? "#FF6B35" : "#555",
               fontSize:13.5, fontWeight: desktopTab === id ? 700 : 500 }}
-            onMouseEnter={(e) => { if (desktopTab !== id) e.currentTarget.style.background="#F3F0EA"; }}
+            onMouseEnter={(e) => { if (desktopTab !== id) e.currentTarget.style.background="#F5F4F1"; }}
             onMouseLeave={(e) => { if (desktopTab !== id) e.currentTarget.style.background="transparent"; }}
           >
             {icon} {label}
             {badge > 0 && (
-              <span style={{ marginLeft:"auto", background:"#D66B45", color:"#fff",
+              <span style={{ marginLeft:"auto", background:"#FF6B35", color:"#fff",
                 borderRadius:99, fontSize:9.5, fontWeight:700, padding:"1px 7px" }}>{badge}</span>
             )}
           </button>
@@ -710,8 +715,8 @@ function DesktopSidebar({ editProfile, desktopTab, setDesktopTab, cartCount, onL
 
       {/* User card */}
       <div style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 8px",
-        borderTop:"1px solid #E8E4DA", flexShrink:0 }}>
-        <div style={{ width:32, height:32, borderRadius:9, background:"linear-gradient(135deg,#173F35,#1F5445)",
+        borderTop:"1px solid #ECEAE6", flexShrink:0 }}>
+        <div style={{ width:32, height:32, borderRadius:9, background:"linear-gradient(135deg,#FF6B35,#E55A25)",
           color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13, flexShrink:0 }}>
           {(editProfile.name?.[0] || "?").toUpperCase()}
         </div>
@@ -738,10 +743,10 @@ function DesktopSidebar({ editProfile, desktopTab, setDesktopTab, cartCount, onL
 ══════════════════════════════════════════════════════ */
 function MobileNav({ activePanel, setActivePanel, cartCount }) {
   const tabs = [
-    { id:"genie",   label:"Genie",   icon:<I.Sparkle /> },
-    { id:"browse",  label:"Browse",  icon:<I.Home />    },
-    { id:"cart",    label:"Cart",    icon:<I.Cart />,   badge:cartCount },
-    { id:"profile", label:"Profile", icon:<I.User />    },
+    { id:"genie",    label:"Genie",    icon:<I.Sparkle /> },
+    { id:"browse",   label:"Browse",   icon:<I.Home />    },
+    { id:"cart",     label:"Cart",     icon:<I.Cart />,   badge:cartCount },
+    { id:"profiles", label:"Profiles", icon:<I.User />    },
   ];
   return (
     <nav className="mobile-nav">
@@ -750,11 +755,11 @@ function MobileNav({ activePanel, setActivePanel, cartCount }) {
           style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3,
             padding:"10px 0 11px", border:"none", background:"none", cursor:"pointer",
             fontSize:10, fontWeight:600, position:"relative",
-            color: activePanel === id ? "#D66B45" : "#A8A8A0" }}>
+            color: activePanel === id ? "#FF6B35" : "#AAAAAA" }}>
           {icon}{label}
           {badge > 0 && (
             <span style={{ position:"absolute", top:6, right:"18%", width:16, height:16,
-              background:"#D66B45", color:"#fff", borderRadius:"50%",
+              background:"#FF6B35", color:"#fff", borderRadius:"50%",
               display:"flex", alignItems:"center", justifyContent:"center", fontSize:9, fontWeight:700 }}>
               {badge}
             </span>
@@ -778,11 +783,11 @@ function ProfilePage({ editProfile, setEditProfile, saveProfile, profileNotice, 
           Save Profile
         </button>
         {profileNotice && (
-          <p style={{ fontSize:12, color:"#2D6A4F", textAlign:"center", marginTop:10, display:"flex", gap:6, justifyContent:"center" }}>
+          <p style={{ fontSize:12, color:"#239B70", textAlign:"center", marginTop:10, display:"flex", gap:6, justifyContent:"center" }}>
             <I.Check /> {profileNotice}
           </p>
         )}
-        <p style={{ fontSize:11.5, color:"#A8A8A0", marginTop:14 }}>
+        <p style={{ fontSize:11.5, color:"#AAAAAA", marginTop:14 }}>
           Signed in as {profile?.email}
         </p>
         {mobile && (
@@ -802,6 +807,7 @@ export default function Home() {
   const [token,         setToken]        = useState(null);
   const [profile,       setProfile]      = useState(EMPTY);
   const [editProfile,   setEditProfile]  = useState(EMPTY);
+  const [profiles,      setProfiles]     = useState([]);
   const [creds,         setCreds]        = useState({ email:"", password:"" });
   const [mode,          setMode]         = useState("login");
   const [mobileTab,     setMobileTab]    = useState("browse");
@@ -837,15 +843,40 @@ export default function Home() {
     catch (e) { setNotice(e.message); throw e; }
   };
 
-  const signIn = guard(async (event) => {
+  const signIn = async (event) => {
     event.preventDefault();
-    const body = mode === "register" ? { ...creds, profile } : creds;
-    const { access_token } = await api(`/api/auth/${mode}`, { body });
-    const p = await api("/api/profile", { token:access_token });
-    setProfile(p); setEditProfile(p);
-    setCart(await callTool("view_cart", {}, access_token));
-    setToken(access_token);
-  });
+    if (busy) return;                     // prevent double-submit
+    setBusy(true);
+    setNotice("");
+    // Show cold-start warning after 4 s if still waiting
+    const coldTimer = setTimeout(
+      () => setNotice("Connecting securely — the server may be warming up. Please wait…"),
+      4000
+    );
+    try {
+      const body = mode === "register" ? { ...creds, profile } : creds;
+      const { access_token } = await api(`/api/auth/${mode}`, { body });
+      clearTimeout(coldTimer);
+      setNotice("");
+
+      // Fetch profile + cart in parallel — saves ~100 ms locally, more on Render
+      const [p, cartData, profilesData] = await Promise.all([
+        api("/api/profile", { token: access_token }),
+        api("/api/tools/view_cart", { token: access_token, body: {} }),
+        api("/api/profiles", { token: access_token }),
+      ]);
+      setProfile(p);
+      setEditProfile(p);
+      setCart(cartData);
+      setProfiles(profilesData || []);
+      setToken(access_token);
+    } catch (e) {
+      clearTimeout(coldTimer);
+      setNotice(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const add = guard(async (dish_id, quantity) => {
     setCart(await callTool("add_to_cart", { dish_id, quantity }));
@@ -950,6 +981,9 @@ export default function Home() {
             setDesktopTab={setDesktopTab}
             cartCount={cartCount}
             onLogout={onLogout}
+            profiles={profiles}
+            setProfiles={setProfiles}
+            token={token}
           />
         </div>
 
@@ -961,7 +995,7 @@ export default function Home() {
             <div className="shell-main-header">
               <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", paddingTop:4, marginBottom:12 }}>
                 <div>
-                  <p style={{ fontSize:11, fontWeight:700, color:"#D66B45", textTransform:"uppercase", letterSpacing:".08em" }}>
+                  <p style={{ fontSize:11, fontWeight:700, color:"#FF6B35", textTransform:"uppercase", letterSpacing:".08em" }}>
                     Delivery to · {editProfile.city}
                   </p>
                   <h2 style={{ fontSize:20, fontWeight:800, marginTop:1 }}>
@@ -970,10 +1004,10 @@ export default function Home() {
                   </h2>
                 </div>
                 <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                  <button aria-label="Notifications" className="tw-btn-ghost" style={{ border:"1px solid #E8E4DA" }}>
+                  <button aria-label="Notifications" className="tw-btn-ghost" style={{ border:"1px solid #ECEAE6" }}>
                     <I.Bell />
                   </button>
-                  <button aria-label="Profile" onClick={() => setDesktopTab("profile")} className="tw-btn-ghost" style={{ border:"1px solid #E8E4DA" }}>
+                  <button aria-label="Profile" onClick={() => setDesktopTab("profile")} className="tw-btn-ghost" style={{ border:"1px solid #ECEAE6" }}>
                     <I.User />
                   </button>
                 </div>
@@ -999,7 +1033,7 @@ export default function Home() {
                         Explore Restaurants
                       </button>
                       <button onClick={() => setDesktopTab("genie")}
-                        style={{ background:"#fff", border:"none", color:"#242B27", borderRadius:8,
+                        style={{ background:"#fff", border:"none", color:"#202124", borderRadius:8,
                           padding:"8px 16px", fontSize:12, fontWeight:600, cursor:"pointer" }}>
                         Ask Genie
                       </button>
@@ -1016,7 +1050,7 @@ export default function Home() {
               {/* Genie header area */}
               <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 0 12px", flexShrink:0 }}>
                 <div>
-                  <p style={{ fontSize:11, fontWeight:700, color:"#D66B45", textTransform:"uppercase", letterSpacing:".08em" }}>
+                  <p style={{ fontSize:11, fontWeight:700, color:"#FF6B35", textTransform:"uppercase", letterSpacing:".08em" }}>
                     AI Food Assistant
                   </p>
                   <h2 style={{ fontSize:20, fontWeight:800, marginTop:1 }}>Genie</h2>
@@ -1034,6 +1068,11 @@ export default function Home() {
             <div className="shell-main-content">
               {desktopTab === "browse"  && browsePanel}
               {desktopTab === "cart"    && cartPanel}
+              {desktopTab === "profiles" && (
+                <div style={{ maxWidth: 560 }}>
+                  <ProfilesPanel token={token} profiles={profiles} setProfiles={setProfiles} />
+                </div>
+              )}
               {desktopTab === "profile" && (
                 <ProfilePage editProfile={editProfile} setEditProfile={setEditProfile}
                   saveProfile={saveProfile} profileNotice={profileNotice}
@@ -1053,7 +1092,7 @@ export default function Home() {
       <div className="app-shell-mobile">
 
         {/* Mobile sticky header */}
-        <div style={{ padding:"12px 16px", background:"#fff", borderBottom:"1px solid #E8E4DA",
+        <div style={{ padding:"12px 16px", background:"#fff", borderBottom:"1px solid #ECEAE6",
           display:"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
           <TwiggyGenieLogo size={30} dark={false} />
           <span style={{ fontSize:11, color:"#777", display:"flex", alignItems:"center", gap:3 }}>
@@ -1063,19 +1102,22 @@ export default function Home() {
 
         {/* Scrollable content — padded above nav (58px) */}
         <div className="mobile-content">
-          {mobileTab === "browse"  && browsePanel}
-          {mobileTab === "cart"    && cartPanel}
-          {mobileTab === "profile" && (
+          {mobileTab === "browse"   && browsePanel}
+          {mobileTab === "cart"     && cartPanel}
+          {mobileTab === "profiles" && (
+            <ProfilesPanel token={token} profiles={profiles} setProfiles={setProfiles} />
+          )}
+          {mobileTab === "profile"  && (
             <ProfilePage editProfile={editProfile} setEditProfile={setEditProfile}
               saveProfile={saveProfile} profileNotice={profileNotice}
               profile={profile} onLogout={onLogout} mobile />
           )}
-          {/* Genie tab renders OUTSIDE .mobile-content because it needs fixed height */}
+          {/* Genie tab renders OUTSIDE .mobile-content — it needs its own height context */}
         </div>
 
-        {/* Mobile Genie — full height between header and nav */}
+        {/* Mobile Genie — fixed height from header to nav, never clips input */}
         {mobileTab === "genie" && (
-          <div className="mobile-genie-wrap" style={{ padding:"10px 14px 0" }}>
+          <div className="mobile-genie-wrap">
             {geniePanel}
           </div>
         )}

@@ -1,16 +1,17 @@
 from contextlib import contextmanager
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from . import config
 
-# Build connect_args.
-# Supabase (and most managed PostgreSQL services) require SSL.
-# When DATABASE_URL contains 'supabase' or '?sslmode=' is not already present,
-# we add sslmode=require via connect_args so psycopg3 enforces TLS.
+# ── Connect args ─────────────────────────────────────────────────────────────
+# prepare_threshold=None  — required by Supabase/pgBouncer (no prepared stmts)
+# connect_timeout         — fail fast if the DB is unreachable instead of
+#                           hanging the login request for 30+ seconds
 _connect_args: dict = {
-    "prepare_threshold": None,  # disable prepared statements (required by Supabase/pgBouncer)
+    "prepare_threshold": None,
+    "connect_timeout": 10,       # seconds: abort connection attempt after 10 s
 }
 
 _url = config.DATABASE_URL.lower()
@@ -23,9 +24,20 @@ _needs_ssl = (
 if _needs_ssl:
     _connect_args["sslmode"] = "require"
 
+# ── Engine ────────────────────────────────────────────────────────────────────
+# pool_pre_ping     — verify connections before use; evicts stale ones
+# pool_size / max_overflow — controlled so Supabase free-tier (25 conn limit)
+#                            is never exhausted even under bursts
+# pool_timeout      — wait at most 5 s for a free connection before failing
+# pool_recycle      — close connections older than 5 min to avoid Supabase
+#                     idle-timeout disconnects
 engine = create_engine(
     config.DATABASE_URL,
     pool_pre_ping=True,
+    pool_size=3,
+    max_overflow=5,
+    pool_timeout=5,
+    pool_recycle=300,
     connect_args=_connect_args,
 )
 
