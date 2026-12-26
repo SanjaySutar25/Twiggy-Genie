@@ -27,12 +27,16 @@ ENFORCE_OPEN_HOURS = _flag("ENFORCE_OPEN_HOURS", "false")
 EVAL_ENABLED = _flag("EVAL_ENABLED", "true")
 EVAL_SECRET = os.getenv("EVAL_SECRET", "")
 
-# Allow local development and the deployed Vercel frontend.
+# CORS: allow local dev ports plus any deployed frontend origin.
+# In production set CORS_ORIGINS in the Render environment to the exact
+# Vercel URL (e.g. https://twiggy-genie-ashy-xi.vercel.app).
+# Multiple origins are comma-separated.
 CORS_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
         "CORS_ORIGINS",
-        "http://localhost:3000,https://twiggy-genie-ashy-xi.vercel.app"
+        "http://localhost:3000,http://localhost:3001,http://localhost:3005,"
+        "https://twiggy-genie-ashy-xi.vercel.app"
     ).split(",")
     if origin.strip()
 ]
