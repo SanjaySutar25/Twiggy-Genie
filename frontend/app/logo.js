@@ -1,83 +1,52 @@
 /**
  * Twiggy Genie brand logo components.
  *
- * TwiggyGenieIcon  — compact square icon (use in navbars, favicons, etc.)
+ * TwiggyGenieIcon  — compact square icon (use in navbars, chat avatar, etc.)
  * TwiggyGenieLogo  — full horizontal lockup (icon + wordmark)
  *
  * Props shared by both:
  *   size    {number}  — icon side length in px (default 36)
- *   dark    {boolean} — true = white text/icon for dark backgrounds (default false)
+ *   dark    {boolean} — true = light text for dark backgrounds (default false)
  *   style   {object}  — extra styles on the root element
  */
 
-/**
- * The mark: a stylised bowl with a rising steam curl and a small spark —
- * combining "food" and "AI magic" in a minimal vector form.
- * Drawn on a 40×40 viewBox so it scales cleanly.
- */
 export function TwiggyGenieIcon({ size = 36, dark = false, style = {} }) {
-  const bg     = dark ? "rgba(255,255,255,0.15)" : "#173F35";
-  const stroke = "#fff";
+  const radius = Math.max(6, Math.round(size * 0.24));
+  const pad = Math.max(1, Math.round(size * 0.06));
 
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ display: "block", flexShrink: 0, ...style }}
-      aria-label="Twiggy Genie logo"
-      role="img"
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: size,
+        height: size,
+        borderRadius: radius,
+        background: "#fff",
+        padding: pad,
+        overflow: "hidden",
+        flexShrink: 0,
+        border: dark ? "1px solid rgba(255,255,255,0.22)" : "1px solid #ECEAE6",
+        boxShadow: dark
+          ? "0 2px 10px rgba(0,0,0,0.18)"
+          : "0 1px 4px rgba(0,0,0,0.06)",
+        ...style,
+      }}
     >
-      {/* Rounded square background */}
-      <rect width="40" height="40" rx="10" fill={bg} />
-
-      {/* Bowl base — a half-ellipse representing a serving bowl */}
-      <path
-        d="M10 22 Q10 31 20 31 Q30 31 30 22"
-        stroke={stroke}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        fill="none"
+      <img
+        src="/logo.png"
+        alt="Twiggy Genie logo"
+        width={size}
+        height={size}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          display: "block",
+        }}
       />
-      {/* Bowl rim line */}
-      <line x1="9" y1="22" x2="31" y2="22" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
-
-      {/* Steam curl 1 */}
-      <path
-        d="M16 19 Q14 15 16 11 Q18 7 16 4"
-        stroke={stroke}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        fill="none"
-        opacity="0.85"
-      />
-      {/* Steam curl 2 */}
-      <path
-        d="M20 19 Q18 14 20 10 Q22 6 20 3"
-        stroke={stroke}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        fill="none"
-      />
-      {/* Steam curl 3 */}
-      <path
-        d="M24 19 Q22 15 24 11 Q26 7 24 4"
-        stroke={stroke}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        fill="none"
-        opacity="0.85"
-      />
-
-      {/* AI spark — small 4-point star at top-right */}
-      <path
-        d="M31 7 L32.2 10 L35 7 L32.2 4 Z"
-        fill={stroke}
-        opacity="0.9"
-      />
-    </svg>
+    </span>
   );
 }
 
@@ -92,7 +61,7 @@ export function TwiggyGenieLogo({ size = 36, dark = false, style = {} }) {
 
   return (
     <div style={{ display:"flex", alignItems:"center", gap: Math.round(size * 0.3), ...style }}>
-      <TwiggyGenieIcon size={size} dark={dark || true} />
+      <TwiggyGenieIcon size={size} dark={dark} />
       <div>
         <p style={{
           fontWeight: 800,
