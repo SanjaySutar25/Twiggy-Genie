@@ -1184,30 +1184,31 @@ export default function Home() {
           </span>
         </div>
 
-        {/* Scrollable content — padded above nav (58px) */}
-        <div className="mobile-content">
-          {mobileTab === "browse"   && browsePanel}
-          {mobileTab === "cart"     && cartPanel}
-          {mobileTab === "profiles" && (
-            <ProfilesPanel
-              token={token}
-              profiles={profiles}
-              setProfiles={setProfiles}
-              onActivated={handleProfileSwitched}
-            />
-          )}
-          {mobileTab === "profile"  && (
-            <ProfilePage editProfile={editProfile} setEditProfile={setEditProfile}
-              saveProfile={saveProfile} profileNotice={profileNotice}
-              profile={profile} onLogout={onLogout} mobile
-              token={token} activeProfile={activeProfile}
-              onProfileUpdated={applyUpdatedProfile}
-              onOpenProfiles={() => setMobileTab("profiles")} />
-          )}
-          {/* Genie tab renders OUTSIDE .mobile-content — it needs its own height context */}
-        </div>
+        {/* Scrollable content — hidden on Genie tab so no empty gap pushes Genie down */}
+        {mobileTab !== "genie" && (
+          <div className="mobile-content">
+            {mobileTab === "browse"   && browsePanel}
+            {mobileTab === "cart"     && cartPanel}
+            {mobileTab === "profiles" && (
+              <ProfilesPanel
+                token={token}
+                profiles={profiles}
+                setProfiles={setProfiles}
+                onActivated={handleProfileSwitched}
+              />
+            )}
+            {mobileTab === "profile"  && (
+              <ProfilePage editProfile={editProfile} setEditProfile={setEditProfile}
+                saveProfile={saveProfile} profileNotice={profileNotice}
+                profile={profile} onLogout={onLogout} mobile
+                token={token} activeProfile={activeProfile}
+                onProfileUpdated={applyUpdatedProfile}
+                onOpenProfiles={() => setMobileTab("profiles")} />
+            )}
+          </div>
+        )}
 
-        {/* Mobile Genie — fixed height from header to nav, never clips input */}
+        {/* Mobile Genie — sits directly below header and above fixed bottom nav */}
         {mobileTab === "genie" && (
           <div className="mobile-genie-wrap">
             {geniePanel}

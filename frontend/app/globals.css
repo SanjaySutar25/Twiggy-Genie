@@ -304,16 +304,15 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   padding-bottom: calc(14px + 58px); /* 58px = mobile nav height */
 }
 
-/* Genie tab: fills full height between header and mobile nav */
+/* Genie tab: fills full height between sticky header (~56px) and fixed mobile nav (58px) */
 .mobile-genie-wrap  {
-  /* Header ~56px + mobile-nav 58px = 114px total chrome */
-  height: calc(100dvh - 114px);
-  min-height: 360px;
+  flex: 1;
+  min-height: 0;
+  height: calc(100dvh - 56px - 58px);
+  max-height: calc(100dvh - 56px - 58px);
   display: flex;
   flex-direction: column;
-  padding: 10px 14px;
-  /* Ensure it's positioned above the fixed mobile nav */
-  padding-bottom: calc(10px + 58px);
+  padding: 8px 12px 10px;
   box-sizing: border-box;
 }
 
