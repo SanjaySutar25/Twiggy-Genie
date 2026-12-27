@@ -362,13 +362,9 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
         padding:"14px 20px", borderBottom:"1px solid #ECEAE6", flexShrink:0 }}>
         <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-          <div style={{ position:"relative" }}>
-            <div style={{ width:38, height:38, borderRadius:12,
-              background:"linear-gradient(135deg,#173F35,#1F5445)",
-              display:"flex", alignItems:"center", justifyContent:"center" }}>
-              <TwiggyGenieIcon size={22} dark />
-            </div>
-            <span style={{ position:"absolute", bottom:-1, right:-1, width:10, height:10,
+          <div style={{ position:"relative", flexShrink:0 }}>
+            <TwiggyGenieIcon size={38} />
+            <span style={{ position:"absolute", bottom:0, right:0, width:10, height:10,
               background:"#239B70", border:"2px solid #fff", borderRadius:"50%" }} />
           </div>
           <div>
@@ -386,11 +382,7 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
         {empty ? (
           <div className="fade-in" style={{ flex:1, display:"flex", flexDirection:"column",
             alignItems:"center", justifyContent:"center", textAlign:"center", gap:16, padding:12, minHeight:200 }}>
-            <div style={{ width:56, height:56, borderRadius:16,
-              background:"linear-gradient(135deg,#173F35,#1F5445)",
-              display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 8px 24px rgba(255,107,53,.3)" }}>
-              <TwiggyGenieIcon size={30} dark />
-            </div>
+            <TwiggyGenieIcon size={64} />
             <div>
               <p style={{ fontWeight:700, fontSize:16 }}>Hi, I'm Genie</p>
               <p style={{ fontSize:13, color:"#777", marginTop:4 }}>Tell me what you feel like eating — I'll handle the rest.</p>
@@ -415,11 +407,7 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
               justifyContent:m.role === "you" ? "flex-end" : "flex-start",
               alignItems:"flex-end", gap:8 }}>
               {m.role === "genie" && (
-                <div style={{ width:26, height:26, borderRadius:8, flexShrink:0,
-                  background:"linear-gradient(135deg,#173F35,#1F5445)",
-                  display:"flex", alignItems:"center", justifyContent:"center" }}>
-                  <TwiggyGenieIcon size={16} dark />
-                </div>
+                <TwiggyGenieIcon size={28} />
               )}
               <div className={m.role === "you" ? "bubble-user" : "bubble-genie"}>
                 {m.text
