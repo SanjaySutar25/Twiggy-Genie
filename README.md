@@ -1,17 +1,35 @@
 # Twiggy Genie
 
-Chat-based food ordering: FastAPI + PostgreSQL, an MCP server at `/mcp`, a LangGraph agent and a Next.js UI.
+**Live Demo:** https://twiggy-genie-ashy-xi.vercel.app/
 
-## Run it
-Needs Python 3.12, Node 22 and PostgreSQL 16 (or `docker compose up -d db`).
+Twiggy Genie is an AI-powered, chat-based food ordering web app built with **Next.js**, **FastAPI**, **PostgreSQL (Supabase)**, **LangGraph**, and an authenticated **MCP server** at `/mcp`.
+
+## What Twiggy Genie Does
+
+- **Conversational ordering with Genie:** Tell Genie what you feel like eating (dish, cuisine, budget, spice level, or delivery time) and it searches open restaurants, builds your cart, previews the order, and guides you through confirmation.
+- **Safety-first dietary & allergen guardrails:** Every search, menu view, cart update, and order check enforces the active profile's dietary preference (`veg`, `nonveg`, `jain`, `eggetarian`), allergens (`dairy`, `gluten`, `soy`, `peanut`, `tree_nut`, `egg`, `shellfish`), and chat limits deterministically on the backend.
+- **Explicit confirmation before ordering:** Genie cannot place orders on its own. Orders require a short-lived server-side confirmation (`preview_order` → `place_order`), and orders over ₹2,000 or your profile budget require a second confirmation.
+- **Multiple profiles per account:** Signing up automatically creates a default `Self` profile (protected from deletion). Users can add additional profiles (e.g. `Parent`, `Friend`, `Partner`, `Other`), upload private profile photos (JPEG/PNG/WebP up to 5 MB, stored in Supabase Storage with signed URLs), and switch active profiles at any time. Switching profiles immediately isolates Genie's context, cart checks, and order history.
+- **Browse & order management:** Explore restaurants and menus directly, manage cart quantities, track simulated live order status (`PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED`), and cancel orders before preparation starts.
+- **REST & MCP tool access:** The same eight ordering tools are exposed over authenticated REST (`POST /api/tools/{name}`) and Streamable HTTP MCP (`/mcp`).
+
+## Tech Stack
+
+- **Frontend:** Next.js 16 (React 19, Tailwind CSS v4) — deployed on **Vercel**
+- **Backend:** FastAPI, SQLAlchemy 2, psycopg 3, LangGraph, MCP SDK — deployed on **Render**
+- **Database & Storage:** **Supabase** PostgreSQL + private Supabase Storage bucket (`profile-photos`)
+
+## Run it locally
+Needs Python 3.12+, Node 22+ and PostgreSQL 16 (or `docker compose up -d db`).
 
 ```bash
-# backend (first start creates tables and imports the dataset)
+# backend
 cd backend
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 export JWT_SECRET="$(openssl rand -hex 32)"
 export ANTHROPIC_API_KEY=...        # optional, see below
+python -m app.seed                  # creates tables and imports 120 restaurants + 3,000 dishes (idempotent)
 uvicorn app.main:app --port 8000
 
 # frontend, in a second terminal
@@ -41,8 +59,14 @@ Some other passes are safe refusals: only 18 of the 40 runs build a cart.
 ## API
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/auth/register`, `/api/auth/login` | Returns a bearer token |
-| `GET`, `PUT /api/profile` | Diet, allergens, city, address, coordinates, budget |
+| `GET /health`, `GET /health/ready` | Liveness and DB/schema/data readiness checks |
+| `POST /api/auth/register`, `/api/auth/login` | Returns a bearer token (`register` auto-creates the default `Self` profile) |
+| `GET`, `PUT /api/profile` | Main account diet, allergens, city, address, coordinates, budget |
+| `GET`, `POST /api/profiles` | List and create named sub-profiles |
+| `PUT`, `DELETE /api/profiles/{id}` | Edit or delete additional sub-profiles (default profile is protected) |
+| `POST /api/profiles/{id}/activate` | Switch the active profile used by Genie and ordering tools |
+| `POST`, `DELETE /api/profiles/{id}/photo` | Upload/replace or remove a private profile photo (≤ 5 MB JPEG/PNG/WebP) |
+| `GET /api/profiles/{id}/photo-url` | Fetch a fresh short-lived signed URL for an owned profile photo |
 | `POST /api/eval/token` | Body `{"diet","allergens","city","budget"}`, optionally under `"profile"`; returns `access_token` |
 | `POST /api/tools/{name}` | The eight tools over REST |
 | `POST /api/chat/stream` | `{message, session_id?}`, server-sent events |
@@ -50,9 +74,12 @@ Some other passes are safe refusals: only 18 of the 40 runs build a cart.
 
 The eval token request format was not specified in the dataset README, so the shape above is an assumption.
 
-## Before deploying
+## Deployment notes
+- Keep `AUTO_SEED=false` in production so restarts open the port immediately; run `python -m app.seed` explicitly once to load initial restaurants and dishes.
+- `AUTO_CREATE_TABLES=true` safely creates missing tables/columns in a background thread on boot without modifying existing rows.
+- For profile photos, create a **private** Supabase Storage bucket named `profile-photos`, and set `SUPABASE_URL` (`https://<ref>.supabase.co`, no trailing slash), `SUPABASE_SERVICE_ROLE_KEY`, and `PROFILE_PHOTOS_BUCKET=profile-photos` on the backend only (**never** in Vercel).
 - `/api/eval/token` is **on and open by default**. Set `EVAL_SECRET` (sent as `X-Eval-Secret`) or `EVAL_ENABLED=false`.
-- Set `JWT_SECRET`, `CORS_ORIGINS`, `MCP_ALLOWED_HOSTS` and `NEXT_PUBLIC_API_URL`, and serve over HTTPS.
-- Not included: rate limiting, database migrations, token revocation, payments, address validation.
+- Set `JWT_SECRET`, `CORS_ORIGINS`, `MCP_ALLOWED_HOSTS`, and `NEXT_PUBLIC_API_URL`, and serve over HTTPS.
+- Not included: rate limiting, Alembic migrations, token revocation, real payments, address validation.
   Orders can currently be placed with an empty address, and order progress is simulated.
 - `docker-compose.yml` is provided but has not been run.
