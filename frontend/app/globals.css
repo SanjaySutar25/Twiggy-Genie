@@ -347,10 +347,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 480px) { .signin-card { padding:28px 20px; border-radius:16px; } }
 
 /* ── Auth animated background (register page) ── */
-.auth-page     { position:relative;min-height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:20px; background:#14432a; }
+.auth-page     { position:relative;min-height:100dvh;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:20px; background:#1a0900; }
 .auth-bg       { position:absolute;inset:0;z-index:0; }
 .auth-bg img   { width:100%;height:100%;object-fit:cover;display:block;opacity:0.18;animation:auth-ken-burns 22s ease-in-out infinite alternate; }
-.auth-bg-overlay { position:absolute;inset:0; background:linear-gradient(135deg,rgba(23,63,53,.88) 0%,rgba(31,84,69,.78) 50%,rgba(255,107,53,.20) 100%); }
+.auth-bg-overlay { position:absolute;inset:0; background:linear-gradient(135deg,rgba(10,4,0,.82) 0%,rgba(30,10,0,.75) 40%,rgba(60,20,0,.68) 70%,rgba(255,107,53,.18) 100%); }
 
 .auth-particles { position:absolute;inset:0;pointer-events:none;overflow:hidden; }
 .auth-particle  { position:absolute;font-size:26px;opacity:0;animation:auth-float linear infinite;user-select:none; }

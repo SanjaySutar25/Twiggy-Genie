@@ -180,7 +180,7 @@ function AuthScreen({ mode, setMode, creds, setCreds, profile, setProfile, onSub
               objectFit:"cover", animation:"auth-ken-burns 24s ease-in-out infinite alternate" }}
           />
           <div style={{ position:"absolute", inset:0,
-            background:"linear-gradient(160deg,rgba(10,25,18,.88) 0%,rgba(20,50,38,.78) 50%,rgba(31,84,69,.60) 100%)" }} />
+            background:"linear-gradient(160deg,rgba(10,4,0,.82) 0%,rgba(30,10,0,.72) 50%,rgba(60,20,0,.55) 100%)" }} />
 
           {/* Logo */}
           <div style={{ position:"relative" }}>
@@ -768,7 +768,7 @@ function DesktopSidebar({ editProfile, desktopTab, setDesktopTab, cartCount, onL
 ══════════════════════════════════════════════════════ */
 function MobileNav({ activePanel, setActivePanel, cartCount }) {
   const tabs = [
-    { id:"genie",    label:"Genie",    icon:<I.Sparkle /> },
+    { id:"genie",    label:"Genie",    icon:<span aria-hidden="true" style={{ fontSize:16, lineHeight:1, height:17, display:"inline-flex", alignItems:"center", opacity: activePanel === "genie" ? 1 : 0.6 }}>♨️</span> },
     { id:"browse",   label:"Browse",   icon:<I.Home />    },
     { id:"cart",     label:"Cart",     icon:<I.Cart />,   badge:cartCount },
     { id:"profiles", label:"Profiles", icon:<I.User />    },
