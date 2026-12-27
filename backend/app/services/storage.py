@@ -120,14 +120,26 @@ def is_configured() -> bool:
 
 
 def _headers(extra: dict[str, str] | None = None) -> dict[str, str]:
-    key = config.SUPABASE_SERVICE_ROLE_KEY
-    base = {
-        "Authorization": f"Bearer {key}",
-        "apikey": key,
-    }
+    key = config.SUPABASE_SERVICE_ROLE_KEY.strip()
+    base = {"apikey": key}
+    # Legacy service_role JWTs (eyJ...) require Bearer auth; newer Supabase
+    # opaque secret keys (sb_secret_...) must NOT be sent as Bearer JWTs.
+    if not key.startswith("sb_"):
+        base["Authorization"] = f"Bearer {key}"
     if extra:
         base.update(extra)
     return base
+
+
+def _supabase_error_detail(resp: httpx.Response) -> str:
+    try:
+        data = resp.json()
+        if isinstance(data, dict):
+            msg = data.get("message") or data.get("error") or ""
+            return str(msg)[:200]
+    except Exception:
+        pass
+    return (resp.text or "").strip().splitlines()[0][:200] if (resp.text or "").strip() else ""
 
 
 def _encode_path(path: str) -> str:
@@ -163,8 +175,21 @@ def upload_profile_photo(user_id: int, profile_id: int, image: ValidatedImage) -
         raise StorageError("STORAGE_UNAVAILABLE", "Could not reach photo storage.", status_code=503) from exc
 
     if resp.status_code not in (200, 201):
-        logger.warning("STORAGE upload failed: status=%s", resp.status_code)
-        raise StorageError("STORAGE_UPLOAD_FAILED", "Failed to upload profile photo.", status_code=502)
+        detail = _supabase_error_detail(resp)
+        logger.warning(
+            "STORAGE upload failed: bucket=%s status=%s detail=%s",
+            config.PROFILE_PHOTOS_BUCKET,
+            resp.status_code,
+            detail,
+        )
+        low = detail.lower()
+        if "bucket not found" in low or resp.status_code == 404:
+            msg = f"Storage bucket '{config.PROFILE_PHOTOS_BUCKET}' not found in Supabase."
+        elif resp.status_code in (401, 403) or "jwt" in low or "invalid api key" in low:
+            msg = "Supabase Storage authentication failed. Check SUPABASE_SERVICE_ROLE_KEY and SUPABASE_URL."
+        else:
+            msg = f"Failed to upload profile photo ({resp.status_code}): {detail}" if detail else "Failed to upload profile photo."
+        raise StorageError("STORAGE_UPLOAD_FAILED", msg, status_code=502)
 
     return path
 
@@ -183,7 +208,12 @@ def create_signed_url(path: str, expires_in: int | None = None) -> str | None:
         return None
 
     if resp.status_code != 200:
-        logger.warning("STORAGE sign failed: status=%s", resp.status_code)
+        logger.warning(
+            "STORAGE sign failed: bucket=%s status=%s detail=%s",
+            config.PROFILE_PHOTOS_BUCKET,
+            resp.status_code,
+            _supabase_error_detail(resp),
+        )
         return None
 
     data = resp.json()
@@ -214,7 +244,12 @@ def create_signed_urls(paths: list[str], expires_in: int | None = None) -> dict[
         return {}
 
     if resp.status_code != 200:
-        logger.warning("STORAGE batch sign failed: status=%s", resp.status_code)
+        logger.warning(
+            "STORAGE batch sign failed: bucket=%s status=%s detail=%s",
+            config.PROFILE_PHOTOS_BUCKET,
+            resp.status_code,
+            _supabase_error_detail(resp),
+        )
         return {}
 
     signed: dict[str, str] = {}
@@ -244,6 +279,11 @@ def delete_profile_photo(path: str | None) -> bool:
         return False
 
     if resp.status_code not in (200, 204):
-        logger.warning("STORAGE delete failed: status=%s", resp.status_code)
+        logger.warning(
+            "STORAGE delete failed: bucket=%s status=%s detail=%s",
+            config.PROFILE_PHOTOS_BUCKET,
+            resp.status_code,
+            _supabase_error_detail(resp),
+        )
         return False
     return True
