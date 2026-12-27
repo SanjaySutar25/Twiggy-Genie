@@ -372,10 +372,23 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace, a
             <p style={{ fontSize:10, color:"#239B70", fontWeight:600 }}>Online · your AI food assistant</p>
           </div>
         </div>
-        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", justifyContent:"flex-end" }}>
           {activeProfile && (
-            <div title={`Active profile: ${activeProfile.profile_name}`} style={{ display:"flex", alignItems:"center", gap:6 }}>
-              <ProfileAvatar name={activeProfile.profile_name} photoUrl={activeProfile.photo_url} size={30} active />
+            <div
+              title={`Genie is ordering for ${activeProfile.profile_name} (${activeProfile.diet})`}
+              style={{
+                display:"flex", alignItems:"center", gap:6,
+                background:"#FFF0EB", border:"1px solid rgba(255,107,53,.25)",
+                borderRadius:99, padding:"3px 10px 3px 4px", maxWidth:190,
+              }}
+            >
+              <ProfileAvatar name={activeProfile.profile_name} photoUrl={activeProfile.photo_url} size={22} active />
+              <span style={{
+                fontSize:11, fontWeight:600, color:"#202124",
+                whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis",
+              }}>
+                {activeProfile.profile_name} · {activeProfile.diet}
+              </span>
             </div>
           )}
           <button onClick={onNewChat} disabled={busy} className="tw-btn-ghost" style={{ fontSize:12 }}>
@@ -1011,6 +1024,18 @@ export default function Home() {
     setProfiles((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
   };
 
+  const handleProfileSwitched = async () => {
+    // Immediately reset Genie context and re-validate cart under the new profile.
+    session.current = null;
+    setMessages([]);
+    setTrace([]);
+    setPreview(null);
+    setNotice("");
+    try {
+      setCart(await api("/api/tools/view_cart", { token, body: {} }));
+    } catch {}
+  };
+
   const geniePanel = (
     <GeniePanel messages={messages} busy={busy} text={text} setText={setText}
       onSend={send} onNewChat={newChat} trace={trace} activeProfile={activeProfile} />
@@ -1121,7 +1146,12 @@ export default function Home() {
               {desktopTab === "cart"    && cartPanel}
               {desktopTab === "profiles" && (
                 <div style={{ maxWidth: 560 }}>
-                  <ProfilesPanel token={token} profiles={profiles} setProfiles={setProfiles} />
+                  <ProfilesPanel
+                    token={token}
+                    profiles={profiles}
+                    setProfiles={setProfiles}
+                    onActivated={handleProfileSwitched}
+                  />
                 </div>
               )}
               {desktopTab === "profile" && (
@@ -1159,7 +1189,12 @@ export default function Home() {
           {mobileTab === "browse"   && browsePanel}
           {mobileTab === "cart"     && cartPanel}
           {mobileTab === "profiles" && (
-            <ProfilesPanel token={token} profiles={profiles} setProfiles={setProfiles} />
+            <ProfilesPanel
+              token={token}
+              profiles={profiles}
+              setProfiles={setProfiles}
+              onActivated={handleProfileSwitched}
+            />
           )}
           {mobileTab === "profile"  && (
             <ProfilePage editProfile={editProfile} setEditProfile={setEditProfile}

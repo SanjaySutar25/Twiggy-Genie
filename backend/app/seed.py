@@ -32,26 +32,59 @@ def ensure_schema() -> None:
     t0 = time.perf_counter()
     logger.info("SEED: Creating/checking database tables...")
     Base.metadata.create_all(engine)
-    _ensure_user_profile_photo_column()
+    _ensure_schema_columns()
     logger.info("SEED: Database tables ready in %.0fms.", (time.perf_counter() - t0) * 1000)
 
 
-def _ensure_user_profile_photo_column() -> None:
-    """Idempotently add nullable user_profiles.photo_path if missing."""
+def _ensure_schema_columns() -> None:
+    """Idempotently add newer nullable/defaulted columns and safe indexes."""
     from sqlalchemy import inspect, text
 
     with engine.begin() as conn:
-        cols = {c["name"] for c in inspect(conn).get_columns("user_profiles")}
-        if "photo_path" not in cols:
-            if conn.dialect.name == "postgresql":
-                conn.execute(
-                    text("ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS photo_path VARCHAR(500)")
+        inspector = inspect(conn)
+        is_pg = conn.dialect.name == "postgresql"
+
+        if inspector.has_table("user_profiles"):
+            profile_cols = {c["name"] for c in inspector.get_columns("user_profiles")}
+            if "photo_path" not in profile_cols:
+                stmt = (
+                    "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS photo_path VARCHAR(500)"
+                    if is_pg
+                    else "ALTER TABLE user_profiles ADD COLUMN photo_path VARCHAR(500)"
                 )
-            else:
-                conn.execute(
-                    text("ALTER TABLE user_profiles ADD COLUMN photo_path VARCHAR(500)")
+                conn.execute(text(stmt))
+                logger.info("SEED: Added user_profiles.photo_path column.")
+
+            if "is_default" not in profile_cols:
+                stmt = (
+                    "ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE"
+                    if is_pg
+                    else "ALTER TABLE user_profiles ADD COLUMN is_default BOOLEAN NOT NULL DEFAULT 0"
                 )
-            logger.info("SEED: Added user_profiles.photo_path column.")
+                conn.execute(text(stmt))
+                logger.info("SEED: Added user_profiles.is_default column.")
+
+            idx_where = "is_default = true" if is_pg else "is_default = 1"
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_user_profiles_default_per_user "
+                    f"ON user_profiles (user_id) WHERE {idx_where}"
+                )
+            )
+
+        if inspector.has_table("orders"):
+            order_cols = {c["name"] for c in inspector.get_columns("orders")}
+            if "profile_id" not in order_cols:
+                stmt = (
+                    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS profile_id INTEGER REFERENCES user_profiles(id)"
+                    if is_pg
+                    else "ALTER TABLE orders ADD COLUMN profile_id INTEGER REFERENCES user_profiles(id)"
+                )
+                conn.execute(text(stmt))
+                conn.execute(
+                    text("CREATE INDEX IF NOT EXISTS ix_orders_profile_id ON orders (profile_id)")
+                )
+                logger.info("SEED: Added orders.profile_id column.")
 
 
 def is_dataset_seeded(db) -> bool:

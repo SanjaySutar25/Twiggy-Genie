@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -74,6 +74,9 @@ class Order(Base):
     __tablename__ = "orders"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("user_profiles.id"), index=True, nullable=True, default=None
+    )
     status: Mapped[str] = mapped_column(String(20), default="PLACED")
     snapshot: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -87,18 +90,28 @@ class ChatSession(Base):
 
 
 class UserProfile(Base):
-    """Named sub-profiles under one account (e.g. Me, Parents, Friend)."""
+    """Named sub-profiles under one account (e.g. Self, Parent, Friend)."""
     __tablename__ = "user_profiles"
+    __table_args__ = (
+        Index(
+            "uq_user_profiles_default_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("is_default = true"),
+            sqlite_where=text("is_default = 1"),
+        ),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     profile_name: Mapped[str] = mapped_column(String(80))
-    relationship: Mapped[str] = mapped_column(String(50), default="")
+    relationship: Mapped[str] = mapped_column(String(50), default="Self")
     diet: Mapped[str] = mapped_column(String(12), default="veg")
     allergens: Mapped[list] = mapped_column(JSON, default=list)
     city: Mapped[str | None] = mapped_column(String(50))
     address: Mapped[str] = mapped_column(String(300), default="")
     budget: Mapped[int | None]
     photo_path: Mapped[str | None] = mapped_column(String(500), nullable=True, default=None)
+    is_default: Mapped[bool] = mapped_column(default=False)
     is_active: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

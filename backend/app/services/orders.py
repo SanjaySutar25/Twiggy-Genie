@@ -9,6 +9,7 @@ from ..guardrails import limits_for, violations
 from ..models import Cart, Confirmation, Dish, Order, Restaurant, User, now
 from .catalog import is_accepting, travel_minutes
 from .errors import DomainError
+from .profiles import effective_preferences
 
 STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 MAX_QUANTITY = 20
@@ -30,7 +31,8 @@ def get_cart(db, user) -> Cart:
 
 def cart_view(db, user) -> dict:
     cart = get_cart(db, user)
-    limits = limits_for(user, cart.constraints)
+    prefs = effective_preferences(db, user)
+    limits = limits_for(user, cart.constraints, db=db)
     lines, restaurant, prep = [], None, 0
     for dish_id, qty in sorted(cart.items.items()):
         dish = db.get(Dish, dish_id)
@@ -40,12 +42,13 @@ def cart_view(db, user) -> dict:
                       "line_total": dish.price * qty, "blocked_because": violations(dish, limits)})
     total = sum(line["line_total"] for line in lines)
     view = {"items": lines, "total": total, "restaurant_id": None, "restaurant_name": None,
-            "eta_minutes": None, "warnings": []}
+            "eta_minutes": None, "warnings": [],
+            "profile_id": prefs["profile_id"], "profile_name": prefs["profile_name"]}
     if restaurant:
         view.update(restaurant_id=restaurant.id, restaurant_name=restaurant.name,
                     eta_minutes=prep + travel_minutes(db, user, restaurant))
-        if user.city and restaurant.city != user.city:
-            view["warnings"].append(f"This restaurant is in {restaurant.city}; your city is {user.city}.")
+        if prefs["city"] and restaurant.city != prefs["city"]:
+            view["warnings"].append(f"This restaurant is in {restaurant.city}; your city is {prefs['city']}.")
     return view
 
 
@@ -65,7 +68,7 @@ def add_to_cart(db, user, dish_id: str, quantity: int = 1, replace: bool = False
         restaurant = db.get(Restaurant, dish.restaurant_id)
         if not is_accepting(restaurant):
             raise DomainError("RESTAURANT_CLOSED", f"{restaurant.name} is closed.")
-        problems = violations(dish, limits_for(user, cart.constraints))
+        problems = violations(dish, limits_for(user, cart.constraints, db=db))
         if problems:
             raise DomainError("DIETARY_VIOLATION", f"{dish.name}: {', '.join(problems)}.")
         if any(db.get(Dish, i).restaurant_id != restaurant.id for i in items):
@@ -86,6 +89,7 @@ def add_to_cart(db, user, dish_id: str, quantity: int = 1, replace: bool = False
 def checked_cart(db, user) -> dict:
     """The cart, re-validated against every rule. Used by preview and placement."""
     view = cart_view(db, user)
+    prefs = effective_preferences(db, user)
     constraints = get_cart(db, user).constraints
     if not view["items"]:
         raise DomainError("EMPTY_CART", "Your cart is empty.")
@@ -101,9 +105,9 @@ def checked_cart(db, user) -> dict:
     reasons = []
     if view["total"] > config.HIGH_VALUE_LIMIT:
         reasons.append(f"the total is above ₹{config.HIGH_VALUE_LIMIT}")
-    if user.budget and view["total"] > user.budget:
-        reasons.append(f"the total is above your profile budget of ₹{user.budget}")
-    return {**view, "address": user.address, "needs_extra_confirmation": bool(reasons),
+    if prefs["budget"] and view["total"] > prefs["budget"]:
+        reasons.append(f"the total is above your profile budget of ₹{prefs['budget']}")
+    return {**view, "address": prefs["address"], "needs_extra_confirmation": bool(reasons),
             "extra_confirmation_reasons": reasons}
 
 
@@ -133,7 +137,11 @@ def place_order(db, user, confirmation_id: str, confirm_over_limit: bool = False
         raise DomainError("EXTRA_CONFIRMATION_REQUIRED",
                           "Ask the user again: " + " and ".join(current["extra_confirmation_reasons"])
                           + ". Then pass confirm_over_limit=true.")
-    order = Order(user_id=user.id, snapshot=current)
+    order = Order(
+        user_id=user.id,
+        profile_id=current.get("profile_id"),
+        snapshot=current,
+    )
     db.add(order)
     found.used = True
     cart = get_cart(db, user)
@@ -143,9 +151,17 @@ def place_order(db, user, confirmation_id: str, confirm_over_limit: bool = False
 
 
 def order_view(order) -> dict:
-    return {"order_id": order.id, "status": order.status, "total": order.snapshot["total"],
-            "restaurant_name": order.snapshot["restaurant_name"], "items": order.snapshot["items"],
-            "eta_minutes": order.snapshot["eta_minutes"], "created_at": order.created_at.isoformat()}
+    return {
+        "order_id": order.id,
+        "profile_id": order.profile_id if order.profile_id is not None else order.snapshot.get("profile_id"),
+        "profile_name": order.snapshot.get("profile_name"),
+        "status": order.status,
+        "total": order.snapshot["total"],
+        "restaurant_name": order.snapshot["restaurant_name"],
+        "items": order.snapshot["items"],
+        "eta_minutes": order.snapshot["eta_minutes"],
+        "created_at": order.created_at.isoformat(),
+    }
 
 
 def _own_order(db, user, order_id: int | None) -> Order:

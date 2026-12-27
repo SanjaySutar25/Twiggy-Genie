@@ -30,6 +30,7 @@ from .security import (
 from .seed import ensure_schema, seed
 from .services import storage
 from .services.errors import DomainError
+from .services.profiles import ensure_default_profile, sync_default_profile_from_user
 from .services.storage import StorageError
 
 
@@ -109,6 +110,8 @@ def new_user(email: str, password: str, profile: Profile) -> int:
             )
             db.add(user)
             db.flush()
+            # Atomically create exactly ONE default "Self" profile in the same transaction.
+            ensure_default_profile(db, user)
             return user.id
 
     except IntegrityError:
@@ -472,6 +475,7 @@ def create_app() -> FastAPI:
 
             for field, value in body.model_dump().items():
                 setattr(user, field, value)
+            sync_default_profile_from_user(db, user)
 
         return profile_of(user_id)
 
@@ -541,16 +545,15 @@ def create_app() -> FastAPI:
         """Return all named profiles for the authenticated user with signed photo URLs."""
         from sqlalchemy import select as _select
         with session_scope() as db:
+            user = db.get(User, user_id)
+            if user:
+                # Backfill legacy accounts safely (no duplicates, idempotent).
+                ensure_default_profile(db, user)
             rows = db.scalars(
                 _select(UserProfile)
                 .where(UserProfile.user_id == user_id)
-                .order_by(UserProfile.created_at)
+                .order_by(UserProfile.is_default.desc(), UserProfile.created_at.asc(), UserProfile.id.asc())
             ).all()
-            owned_paths = [
-                p.photo_path
-                for p in rows
-                if storage.is_owned_photo_path(p.photo_path, user_id, p.id)
-            ]
             views_data = [
                 (
                     p.id,
@@ -562,12 +565,14 @@ def create_app() -> FastAPI:
                     p.address,
                     p.budget,
                     p.photo_path if storage.is_owned_photo_path(p.photo_path, user_id, p.id) else None,
+                    p.is_default,
                     p.is_active,
                     p.created_at,
                     p.updated_at,
                 )
                 for p in rows
             ]
+            owned_paths = [row[8] for row in views_data if row[8]]
         # Sign outside the DB transaction so external HTTP never holds a pooled connection.
         signed_map = storage.create_signed_urls(owned_paths) if owned_paths else {}
         return [
@@ -582,36 +587,36 @@ def create_app() -> FastAPI:
                 "budget":       budget,
                 "photo_path":   photo_path,
                 "photo_url":    signed_map.get(photo_path) if photo_path else None,
+                "is_default":   is_default,
                 "is_active":    is_active,
                 "created_at":   created_at.isoformat(),
                 "updated_at":   updated_at.isoformat() if updated_at else None,
             }
             for (
                 pid, name, rel, diet, allergens, city, address,
-                budget, photo_path, is_active, created_at, updated_at,
+                budget, photo_path, is_default, is_active, created_at, updated_at,
             ) in views_data
         ]
 
     @app.post("/api/profiles", status_code=201)
     def create_profile(body: UserProfileIn, user_id: int = Depends(current_user)):
-        """Create a new named profile under the authenticated account."""
-        from sqlalchemy import select as _select
+        """Create an additional named profile under the authenticated account."""
         with session_scope() as db:
-            # If this is the first profile, make it active automatically
-            existing_count = db.scalar(
-                _select(UserProfile).where(UserProfile.user_id == user_id)
-            )
-            is_first = existing_count is None
+            user = db.get(User, user_id)
+            if user:
+                # Guarantee the account always has its primary default profile first.
+                ensure_default_profile(db, user)
             p = UserProfile(
                 user_id=user_id,
                 profile_name=body.profile_name,
-                relationship=body.relationship,
+                relationship=body.relationship or "Other",
                 diet=body.diet,
                 allergens=body.allergens,
                 city=body.city,
                 address=body.address,
                 budget=body.budget,
-                is_active=is_first,
+                is_default=False,
+                is_active=False,
             )
             db.add(p)
             db.flush()
@@ -643,19 +648,26 @@ def create_app() -> FastAPI:
         old_photo_path = None
         with session_scope() as db:
             p = _own_profile(db, user_id, profile_id)
+            if p.is_default:
+                raise HTTPException(
+                    409,
+                    "The primary default profile cannot be deleted.",
+                )
             if storage.is_owned_photo_path(p.photo_path, user_id, p.id):
                 old_photo_path = p.photo_path
+            was_active = p.is_active
             db.delete(p)
-            # If deleted profile was active, activate the most recent remaining one
+            # If deleted profile was active, fall back to the default profile (or latest remaining).
             db.flush()
-            if p.is_active:
-                remaining = db.scalar(
+            if was_active:
+                fallback = db.scalar(
                     _select(UserProfile)
                     .where(UserProfile.user_id == user_id)
-                    .order_by(UserProfile.created_at.desc())
+                    .order_by(UserProfile.is_default.desc(), UserProfile.created_at.desc())
+                    .limit(1)
                 )
-                if remaining:
-                    remaining.is_active = True
+                if fallback:
+                    fallback.is_active = True
         if old_photo_path:
             storage.delete_profile_photo(old_photo_path)
 
@@ -759,6 +771,7 @@ def create_app() -> FastAPI:
             "budget":       p.budget,
             "photo_path":   owned_path,
             "photo_url":    photo_url,
+            "is_default":   p.is_default,
             "is_active":    p.is_active,
             "created_at":   p.created_at.isoformat(),
             "updated_at":   p.updated_at.isoformat() if p.updated_at else None,

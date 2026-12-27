@@ -12,9 +12,10 @@ from langgraph.graph.message import add_messages
 from .. import config, tools
 from ..db import session_scope
 from ..guardrails import extract_constraints, merge_constraints
-from ..models import ChatSession, User, UserProfile
+from ..models import ChatSession, User
 from ..services import orders
 from ..services.errors import DomainError
+from ..services.profiles import effective_preferences
 from . import offline
 
 SYSTEM = """You are Genie, Twiggy's food ordering assistant.
@@ -126,28 +127,32 @@ def chat(user_id: int, session_id: str | None, text: str, llm=None) -> Iterator[
             cart.constraints = {}
         cart.constraints = merge_constraints(cart.constraints, extract_constraints(text))
 
-        # Use the active UserProfile's diet/allergens if one is set,
-        # otherwise fall back to the main account fields.
-        from sqlalchemy import select as _sel
-        active_p = db.scalar(
-            _sel(UserProfile).where(
-                UserProfile.user_id == user_id,
-                UserProfile.is_active.is_(True),
-            )
-        )
-        eff_diet      = active_p.diet      if active_p else user.diet
-        eff_allergens = active_p.allergens if active_p else user.allergens
-        eff_city      = active_p.city      if active_p else user.city
-        eff_budget    = active_p.budget    if active_p else user.budget
-        profile_label = f" [{active_p.profile_name}]" if active_p else ""
+        prefs = effective_preferences(db, user)
+        eff_profile_id = prefs["profile_id"]
+        eff_diet = prefs["diet"]
+        eff_allergens = prefs["allergens"]
+        eff_city = prefs["city"]
+        eff_budget = prefs["budget"]
+        profile_label = f" [{prefs['profile_name']} · {prefs['relationship']}]"
 
         session_id, state, allergens = session.id, dict(session.state), set(eff_allergens)
+        # Never mix Genie context, pending confirmations, or chat limits across profiles.
+        if state.get("active_profile_id") != eff_profile_id:
+            if "active_profile_id" in state:
+                state = {"active_profile_id": eff_profile_id}
+                cart.constraints = extract_constraints(text)
+            else:
+                state["active_profile_id"] = eff_profile_id
+        else:
+            state["active_profile_id"] = eff_profile_id
+
         profile = (
             f"Profile{profile_label}: diet={eff_diet}, allergens={eff_allergens}, "
             f"city={eff_city}, budget={eff_budget}. "
             f"Limits stated in chat: {cart.constraints}."
         )
     yield {"type": "session", "session_id": session_id}
+    yield {"type": "profile", "profile": prefs}
 
     history = state.get("history", [])
     pending = state.pop("pending", None)

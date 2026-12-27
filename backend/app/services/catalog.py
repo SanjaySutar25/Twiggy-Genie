@@ -8,6 +8,7 @@ from .. import config
 from ..guardrails import dish_allergens, limits_for, violations
 from ..models import Cart, Dish, Restaurant
 from .errors import DomainError
+from .profiles import effective_preferences
 
 SPEED_KMH = 25
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -62,8 +63,9 @@ def search_restaurants(db, user, city: str | None = None, cuisine: str | None = 
                        min_spice: int | None = None, max_spice: int | None = None,
                        limit: int = 10) -> dict:
     constraints = getattr(db.get(Cart, user.id), "constraints", None) or {}
-    limits = limits_for(user, constraints)
-    city = city or user.city
+    prefs = effective_preferences(db, user)
+    limits = limits_for(user, constraints, db=db)
+    city = city or prefs["city"]
     max_eta = min(filter(None, (max_eta_minutes, constraints.get("max_eta"))), default=None)
     max_price = min(filter(None, (max_dish_price, constraints.get("max_total"))), default=None)
     stmt = select(Restaurant).order_by(Restaurant.rating.desc(), Restaurant.id)
@@ -108,7 +110,7 @@ def get_menu(db, user, restaurant_id: str, safe_only: bool = False) -> dict:
     r = db.get(Restaurant, restaurant_id)
     if not r:
         raise DomainError("NOT_FOUND", "No such restaurant.")
-    limits = limits_for(user, getattr(db.get(Cart, user.id), "constraints", None) or {})
+    limits = limits_for(user, getattr(db.get(Cart, user.id), "constraints", None) or {}, db=db)
     travel = travel_minutes(db, user, r)
     dishes = []
     for d in db.scalars(select(Dish).where(Dish.restaurant_id == r.id).order_by(Dish.id)):

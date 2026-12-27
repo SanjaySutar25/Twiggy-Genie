@@ -92,6 +92,13 @@ export async function apiUpload(path, { token, file, fieldName = "file", timeout
     const detail = Array.isArray(data.detail)
       ? data.detail.map((d) => d.msg).join(", ")
       : data.detail;
+    if (res.status === 404 && path.endsWith("/photo")) {
+      throw new Error(
+        data.message ||
+          detail ||
+          "Photo upload endpoint not found (404). Make sure the backend service is deployed with the latest code."
+      );
+    }
     throw new Error(data.message || detail || `Upload failed (${res.status})`);
   }
   return data;

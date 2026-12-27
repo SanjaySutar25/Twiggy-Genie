@@ -65,12 +65,12 @@ const SpinnerIcon = ({ size = 16 }) => (
   </svg>
 );
 
-const RELATIONSHIPS = ["Me", "Parent", "Partner", "Friend", "Child", "Colleague", "Other"];
+const RELATIONSHIPS = ["Self", "Parent", "Friend", "Partner", "Other"];
 
 const PROFILE_EMPTY = {
   ...EMPTY,
   profile_name: "",
-  relationship: "Me",
+  relationship: "Parent",
 };
 
 /* ── Reusable profile avatar with default fallback ── */
@@ -341,13 +341,14 @@ export function ActiveProfileBadge({ profiles, onManage }) {
 }
 
 /* ── Main profiles panel ── */
-export default function ProfilesPanel({ token, profiles, setProfiles, onClose }) {
+export default function ProfilesPanel({ token, profiles, setProfiles, onActivated, onClose }) {
   const [view, setView] = useState("list"); // "list" | "new" | "edit"
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ ...PROFILE_EMPTY });
   const [stagedFile, setStagedFile] = useState(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activatingId, setActivatingId] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
   async function reload() {
@@ -393,7 +394,7 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
     try {
       const payload = {
         profile_name: form.profile_name.trim(),
-        relationship:  form.relationship || "Me",
+        relationship:  form.relationship || "Other",
         diet:          form.diet,
         allergens:     form.allergens || [],
         city:          form.city || null,
@@ -426,20 +427,41 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
   }
 
   async function activate(id) {
-    setBusy(true); setNotice("");
+    if (busy || activatingId !== null) return;
+    setActivatingId(id);
+    setBusy(true);
+    setNotice("");
     try {
-      await api(`/api/profiles/${id}/activate`, { token, method: "POST" });
-      await reload();
-    } catch (e) { setNotice(e.message); }
-    setBusy(false);
+      const updated = await api(`/api/profiles/${id}/activate`, { token, method: "POST" });
+      if (updated?.id) {
+        setProfiles((prev) =>
+          prev.map((item) =>
+            item.id === updated.id
+              ? { ...item, ...updated, is_active: true }
+              : { ...item, is_active: false }
+          )
+        );
+        onActivated?.(updated);
+      } else {
+        await reload();
+        onActivated?.(null);
+      }
+    } catch (e) {
+      setNotice(e.message || "Could not switch profile.");
+    } finally {
+      setActivatingId(null);
+      setBusy(false);
+    }
   }
 
   async function doDelete(id) {
     setBusy(true); setNotice("");
     try {
+      const target = profiles.find((item) => item.id === id);
       await api(`/api/profiles/${id}`, { token, method: "DELETE" });
       await reload();
       setConfirmDelete(null);
+      if (target?.is_active) onActivated?.(null);
     } catch (e) { setNotice(e.message); }
     setBusy(false);
   }
@@ -497,7 +519,10 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
             </label>
             <select value={form.relationship}
               onChange={(e) => setForm({ ...form, relationship: e.target.value })}>
-              {RELATIONSHIPS.map((r) => <option key={r}>{r}</option>)}
+              {(RELATIONSHIPS.includes(form.relationship)
+                ? RELATIONSHIPS
+                : [form.relationship, ...RELATIONSHIPS]
+              ).filter(Boolean).map((r) => <option key={r}>{r}</option>)}
             </select>
           </div>
 
@@ -530,7 +555,7 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
         <h3 style={{ fontWeight: 700, fontSize: 15, margin: 0 }}>My Profiles</h3>
         <button onClick={openNew} className="tw-btn-sm"
           style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", fontSize: 12 }}>
-          <PlusIcon /> New
+          <PlusIcon /> Add Profile
         </button>
       </div>
 
@@ -579,14 +604,29 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {profiles.map((p) => (
-            <div key={p.id} style={{
-              background: p.is_active ? "#FFF0EB" : "#fff",
-              border: `1px solid ${p.is_active ? "rgba(255,107,53,.35)" : "#ECEAE6"}`,
-              borderRadius: 12, padding: "12px 14px",
-              transition: "all .15s",
-            }}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          {profiles.map((p) => {
+            const isSwitching = activatingId === p.id;
+            return (
+            <div
+              key={p.id}
+              onClick={() => { if (!p.is_active && !busy) activate(p.id); }}
+              role={!p.is_active ? "button" : undefined}
+              tabIndex={!p.is_active ? 0 : undefined}
+              onKeyDown={(e) => {
+                if (!p.is_active && !busy && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  activate(p.id);
+                }
+              }}
+              style={{
+                background: p.is_active ? "#FFF0EB" : "#fff",
+                border: `1px solid ${p.is_active ? "rgba(255,107,53,.35)" : "#ECEAE6"}`,
+                borderRadius: 12, padding: "12px 14px",
+                cursor: p.is_active || busy ? "default" : "pointer",
+                transition: "all .15s",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <ProfileAvatar name={p.profile_name} photoUrl={p.photo_url} size={40} active={p.is_active} />
 
                 {/* Info */}
@@ -595,10 +635,16 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
                     <span style={{ fontWeight: 700, fontSize: 13, color: "#202124" }}>
                       {p.profile_name}
                     </span>
-                    {p.relationship && p.relationship !== "Me" && (
+                    {p.relationship && (
                       <span style={{ fontSize: 10, color: "#777", background: "#F5F4F1",
                         borderRadius: 99, padding: "1px 7px" }}>
                         {p.relationship}
+                      </span>
+                    )}
+                    {p.is_default && (
+                      <span style={{ fontSize: 10, color: "#14432a", background: "#DCE8DC",
+                        borderRadius: 99, padding: "1px 7px", fontWeight: 600 }}>
+                        Default
                       </span>
                     )}
                     {p.is_active && (
@@ -616,34 +662,48 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
                 </div>
 
                 {/* Actions */}
-                <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
                   {!p.is_active && (
-                    <button onClick={() => activate(p.id)} disabled={busy}
-                      title="Set as active"
-                      style={{ width: 28, height: 28, borderRadius: 7, border: "1px solid #ECEAE6",
-                        background: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
-                        cursor: "pointer", color: "#239B70" }}>
-                      <CheckIcon />
+                    <button
+                      type="button"
+                      onClick={() => activate(p.id)}
+                      disabled={busy}
+                      title="Switch to this profile"
+                      style={{ height: 28, borderRadius: 7, border: "1px solid rgba(35,155,112,.35)",
+                        background: "#E6F4EF", display: "inline-flex", alignItems: "center", gap: 4,
+                        padding: "0 9px", cursor: busy ? "not-allowed" : "pointer",
+                        color: "#1B7A58", fontSize: 11, fontWeight: 700 }}>
+                      {isSwitching ? <SpinnerIcon size={12} /> : <CheckIcon />}
+                      {isSwitching ? "…" : "Switch"}
                     </button>
                   )}
-                  <button onClick={() => openEdit(p)}
+                  <button
+                    type="button"
+                    onClick={() => openEdit(p)}
+                    disabled={busy}
                     title="Edit profile"
                     style={{ width: 28, height: 28, borderRadius: 7, border: "1px solid #ECEAE6",
                       background: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
-                      cursor: "pointer", color: "#555" }}>
+                      cursor: busy ? "not-allowed" : "pointer", color: "#555" }}>
                     <EditIcon />
                   </button>
-                  <button onClick={() => setConfirmDelete(p)} disabled={busy}
-                    title="Delete profile"
-                    style={{ width: 28, height: 28, borderRadius: 7, border: "1px solid #ECEAE6",
-                      background: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
-                      cursor: "pointer", color: "#D93025" }}>
-                    <TrashIcon />
-                  </button>
+                  {!p.is_default && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(p)}
+                      disabled={busy}
+                      title="Delete profile"
+                      style={{ width: 28, height: 28, borderRadius: 7, border: "1px solid #ECEAE6",
+                        background: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
+                        cursor: busy ? "not-allowed" : "pointer", color: "#D93025" }}>
+                      <TrashIcon />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
