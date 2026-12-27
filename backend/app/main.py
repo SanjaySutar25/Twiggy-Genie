@@ -8,7 +8,7 @@ import threading
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
@@ -28,7 +28,9 @@ from .security import (
     verify_password,
 )
 from .seed import ensure_schema, seed
+from .services import storage
 from .services.errors import DomainError
+from .services.storage import StorageError
 
 
 logger = logging.getLogger("genie")
@@ -259,6 +261,13 @@ def create_app() -> FastAPI:
         }.get(exc.code, 409)
 
         return JSONResponse(exc.to_dict(), status)
+
+    @app.exception_handler(StorageError)
+    def storage_error(_request, exc: StorageError):
+        return JSONResponse(
+            {"error": exc.code, "message": exc.message},
+            status_code=exc.status_code,
+        )
 
     @app.exception_handler(OperationalError)
     @app.exception_handler(SATimeoutError)
@@ -529,7 +538,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/profiles")
     def list_profiles(user_id: int = Depends(current_user)):
-        """Return all named profiles for the authenticated user."""
+        """Return all named profiles for the authenticated user with signed photo URLs."""
         from sqlalchemy import select as _select
         with session_scope() as db:
             rows = db.scalars(
@@ -537,7 +546,51 @@ def create_app() -> FastAPI:
                 .where(UserProfile.user_id == user_id)
                 .order_by(UserProfile.created_at)
             ).all()
-            return [_profile_view(p) for p in rows]
+            owned_paths = [
+                p.photo_path
+                for p in rows
+                if storage.is_owned_photo_path(p.photo_path, user_id, p.id)
+            ]
+            views_data = [
+                (
+                    p.id,
+                    p.profile_name,
+                    p.relationship,
+                    p.diet,
+                    p.allergens,
+                    p.city,
+                    p.address,
+                    p.budget,
+                    p.photo_path if storage.is_owned_photo_path(p.photo_path, user_id, p.id) else None,
+                    p.is_active,
+                    p.created_at,
+                    p.updated_at,
+                )
+                for p in rows
+            ]
+        # Sign outside the DB transaction so external HTTP never holds a pooled connection.
+        signed_map = storage.create_signed_urls(owned_paths) if owned_paths else {}
+        return [
+            {
+                "id":           pid,
+                "profile_name": name,
+                "relationship": rel,
+                "diet":         diet,
+                "allergens":    allergens,
+                "city":         city,
+                "address":      address,
+                "budget":       budget,
+                "photo_path":   photo_path,
+                "photo_url":    signed_map.get(photo_path) if photo_path else None,
+                "is_active":    is_active,
+                "created_at":   created_at.isoformat(),
+                "updated_at":   updated_at.isoformat() if updated_at else None,
+            }
+            for (
+                pid, name, rel, diet, allergens, city, address,
+                budget, photo_path, is_active, created_at, updated_at,
+            ) in views_data
+        ]
 
     @app.post("/api/profiles", status_code=201)
     def create_profile(body: UserProfileIn, user_id: int = Depends(current_user)):
@@ -579,13 +632,19 @@ def create_app() -> FastAPI:
             p.city          = body.city
             p.address       = body.address
             p.budget        = body.budget
-            return _profile_view(p)
+            view = _profile_view(p, include_signed_url=False)
+        if view["photo_path"]:
+            view["photo_url"] = storage.create_signed_url(view["photo_path"])
+        return view
 
     @app.delete("/api/profiles/{profile_id}", status_code=204)
     def delete_profile(profile_id: int, user_id: int = Depends(current_user)):
         from sqlalchemy import select as _select
+        old_photo_path = None
         with session_scope() as db:
             p = _own_profile(db, user_id, profile_id)
+            if storage.is_owned_photo_path(p.photo_path, user_id, p.id):
+                old_photo_path = p.photo_path
             db.delete(p)
             # If deleted profile was active, activate the most recent remaining one
             db.flush()
@@ -597,6 +656,76 @@ def create_app() -> FastAPI:
                 )
                 if remaining:
                     remaining.is_active = True
+        if old_photo_path:
+            storage.delete_profile_photo(old_photo_path)
+
+    @app.post("/api/profiles/{profile_id}/photo")
+    async def upload_profile_photo(
+        profile_id: int,
+        file: UploadFile = File(...),
+        user_id: int = Depends(current_user),
+    ):
+        """Upload or replace a profile photo in the private Supabase Storage bucket."""
+        with session_scope() as db:
+            p = _own_profile(db, user_id, profile_id)
+            old_photo_path = p.photo_path if storage.is_owned_photo_path(p.photo_path, user_id, p.id) else None
+
+        # Read at most max_bytes + 1 so oversized uploads cannot exhaust memory.
+        raw = await file.read(config.PROFILE_PHOTO_MAX_BYTES + 1)
+        image = storage.validate_image(raw, file.content_type)
+
+        # Upload outside DB transaction, then persist the new storage path.
+        new_path = storage.upload_profile_photo(user_id, profile_id, image)
+        try:
+            with session_scope() as db:
+                p = _own_profile(db, user_id, profile_id)
+                p.photo_path = new_path
+                view = _profile_view(p, include_signed_url=False)
+        except Exception:
+            storage.delete_profile_photo(new_path)
+            raise
+
+        if old_photo_path and old_photo_path != new_path:
+            storage.delete_profile_photo(old_photo_path)
+
+        view["photo_url"] = storage.create_signed_url(new_path)
+        return view
+
+    @app.get("/api/profiles/{profile_id}/photo-url")
+    def get_profile_photo_url(
+        profile_id: int,
+        user_id: int = Depends(current_user),
+    ):
+        """Return a fresh short-lived signed URL for an owned profile photo."""
+        with session_scope() as db:
+            p = _own_profile(db, user_id, profile_id)
+            photo_path = p.photo_path if storage.is_owned_photo_path(p.photo_path, user_id, p.id) else None
+        if not photo_path:
+            raise HTTPException(404, "No profile photo found")
+        signed = storage.create_signed_url(photo_path)
+        if not signed:
+            raise StorageError(
+                "STORAGE_UNAVAILABLE",
+                "Could not generate profile photo URL.",
+                status_code=503,
+            )
+        return {"photo_path": photo_path, "photo_url": signed, "expires_in": config.PROFILE_PHOTO_URL_TTL}
+
+    @app.delete("/api/profiles/{profile_id}/photo")
+    def remove_profile_photo(
+        profile_id: int,
+        user_id: int = Depends(current_user),
+    ):
+        """Remove a profile photo from the owned profile and delete it from storage."""
+        with session_scope() as db:
+            p = _own_profile(db, user_id, profile_id)
+            old_photo_path = p.photo_path if storage.is_owned_photo_path(p.photo_path, user_id, p.id) else None
+            p.photo_path = None
+            view = _profile_view(p, include_signed_url=False)
+        if old_photo_path:
+            storage.delete_profile_photo(old_photo_path)
+        view["photo_url"] = None
+        return view
 
     @app.post("/api/profiles/{profile_id}/activate")
     def activate_profile(profile_id: int, user_id: int = Depends(current_user)):
@@ -611,9 +740,14 @@ def create_app() -> FastAPI:
             # Activate the requested one
             target = _own_profile(db, user_id, profile_id)
             target.is_active = True
-            return _profile_view(target)
+            view = _profile_view(target, include_signed_url=False)
+        if view["photo_path"]:
+            view["photo_url"] = storage.create_signed_url(view["photo_path"])
+        return view
 
-    def _profile_view(p: "UserProfile") -> dict:
+    def _profile_view(p: "UserProfile", *, include_signed_url: bool = True) -> dict:
+        owned_path = p.photo_path if storage.is_owned_photo_path(p.photo_path, p.user_id, p.id) else None
+        photo_url = storage.create_signed_url(owned_path) if (include_signed_url and owned_path) else None
         return {
             "id":           p.id,
             "profile_name": p.profile_name,
@@ -623,6 +757,8 @@ def create_app() -> FastAPI:
             "city":         p.city,
             "address":      p.address,
             "budget":       p.budget,
+            "photo_path":   owned_path,
+            "photo_url":    photo_url,
             "is_active":    p.is_active,
             "created_at":   p.created_at.isoformat(),
             "updated_at":   p.updated_at.isoformat() if p.updated_at else None,

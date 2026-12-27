@@ -28,11 +28,30 @@ def _chunks(rows: list[dict], size: int) -> Iterable[list[dict]]:
 
 
 def ensure_schema() -> None:
-    """Create missing tables safely without dropping or modifying existing data."""
+    """Create missing tables/columns safely without dropping or modifying existing data."""
     t0 = time.perf_counter()
     logger.info("SEED: Creating/checking database tables...")
     Base.metadata.create_all(engine)
+    _ensure_user_profile_photo_column()
     logger.info("SEED: Database tables ready in %.0fms.", (time.perf_counter() - t0) * 1000)
+
+
+def _ensure_user_profile_photo_column() -> None:
+    """Idempotently add nullable user_profiles.photo_path if missing."""
+    from sqlalchemy import inspect, text
+
+    with engine.begin() as conn:
+        cols = {c["name"] for c in inspect(conn).get_columns("user_profiles")}
+        if "photo_path" not in cols:
+            if conn.dialect.name == "postgresql":
+                conn.execute(
+                    text("ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS photo_path VARCHAR(500)")
+                )
+            else:
+                conn.execute(
+                    text("ALTER TABLE user_profiles ADD COLUMN photo_path VARCHAR(500)")
+                )
+            logger.info("SEED: Added user_profiles.photo_path column.")
 
 
 def is_dataset_seeded(db) -> bool:

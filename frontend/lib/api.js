@@ -63,6 +63,40 @@ export async function api(path, { token, body, method, timeoutMs } = {}) {
   return data;
 }
 
+export async function apiUpload(path, { token, file, fieldName = "file", timeoutMs = 30000 } = {}) {
+  const { signal, clear } = withTimeout(timeoutMs);
+  const form = new FormData();
+  form.append(fieldName, file);
+
+  let res;
+  try {
+    res = await fetch(BASE + path, {
+      method: "POST",
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: form,
+      signal,
+    });
+  } catch (err) {
+    if (err?.name === "AbortError" || err?.name === "TimeoutError") {
+      throw new Error("Photo upload timed out. Please try a smaller image or try again.");
+    }
+    throw new Error("Could not reach the server. Check your connection and try again.");
+  } finally {
+    clear();
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = Array.isArray(data.detail)
+      ? data.detail.map((d) => d.msg).join(", ")
+      : data.detail;
+    throw new Error(data.message || detail || `Upload failed (${res.status})`);
+  }
+  return data;
+}
+
 export async function streamChat(token, payload, onEvent) {
   const { signal, clear } = withTimeout(60000);
   let res;

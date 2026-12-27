@@ -54,6 +54,15 @@ MCP_ALLOWED_HOSTS = os.getenv(
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "claude-sonnet-5-6")
 
+# Supabase Storage (server-side only — NEVER expose service role key to frontend).
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+PROFILE_PHOTOS_BUCKET = os.getenv("PROFILE_PHOTOS_BUCKET", "profile-photos")
+PROFILE_PHOTO_MAX_BYTES = max(
+    1, int(os.getenv("PROFILE_PHOTO_MAX_BYTES", str(5 * 1024 * 1024)))
+)
+PROFILE_PHOTO_URL_TTL = max(60, int(os.getenv("PROFILE_PHOTO_URL_TTL", "3600")))
+
 DATA_DIR = Path(
     os.getenv("DATA_DIR", Path(__file__).resolve().parents[2] / "data")
 )

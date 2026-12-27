@@ -98,6 +98,7 @@ class UserProfile(Base):
     city: Mapped[str | None] = mapped_column(String(50))
     address: Mapped[str] = mapped_column(String(300), default="")
     budget: Mapped[int | None]
+    photo_path: Mapped[str | None] = mapped_column(String(500), nullable=True, default=None)
     is_active: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

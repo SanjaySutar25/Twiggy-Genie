@@ -1,6 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { api, apiUpload } from "../lib/api";
 import ProfileFields, { EMPTY, DIETS } from "./profile-fields";
+
+export const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
+
+export function validatePhotoFile(file) {
+  if (!file) return "Please choose an image file.";
+  if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+    return "Only JPEG, PNG, and WebP images are allowed.";
+  }
+  if (file.size === 0) {
+    return "The selected file is empty.";
+  }
+  if (file.size > MAX_PHOTO_BYTES) {
+    return "Image must be 5 MB or smaller.";
+  }
+  return null;
+}
 
 /* ── tiny icons ── */
 const CheckIcon = () => (
@@ -27,9 +45,23 @@ const PlusIcon = () => (
     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
   </svg>
 );
-const UserIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+const CameraIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+    <circle cx="12" cy="13" r="4"/>
+  </svg>
+);
+const UploadIcon = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+    <polyline points="17 8 12 3 7 8"/>
+    <line x1="12" y1="3" x2="12" y2="15"/>
+  </svg>
+);
+const SpinnerIcon = ({ size = 16 }) => (
+  <svg className="tw-spin" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+    <circle cx="12" cy="12" r="10" strokeOpacity=".3"/>
+    <path d="M12 2a10 10 0 0 1 10 10"/>
   </svg>
 );
 
@@ -41,6 +73,241 @@ const PROFILE_EMPTY = {
   relationship: "Me",
 };
 
+/* ── Reusable profile avatar with default fallback ── */
+export function ProfileAvatar({ name = "?", photoUrl = null, size = 36, active = true, style = {} }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [photoUrl]);
+
+  const initial = (name?.trim()?.[0] || "?").toUpperCase();
+  const showImage = Boolean(photoUrl) && !failed;
+
+  return (
+    <span
+      style={{
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        flexShrink: 0,
+        overflow: "hidden",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: active
+          ? "linear-gradient(135deg,#FF6B35,#E55A25)"
+          : "linear-gradient(135deg,#777,#555)",
+        color: "#fff",
+        fontWeight: 700,
+        fontSize: Math.max(10, Math.round(size * 0.4)),
+        border: showImage ? "1.5px solid #ECEAE6" : "none",
+        ...style,
+      }}
+    >
+      {showImage ? (
+        <img
+          src={photoUrl}
+          alt={`${name || "Profile"} photo`}
+          width={size}
+          height={size}
+          onError={() => setFailed(true)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            display: "block",
+          }}
+        />
+      ) : (
+        initial
+      )}
+    </span>
+  );
+}
+
+/* ── Reusable upload / camera / preview / remove control ── */
+export function ProfilePhotoControl({
+  token,
+  profile,
+  onUpdated,
+  stagedFile = null,
+  onStageFile,
+  onClearStaged,
+  size = 68,
+}) {
+  const fileRef = useRef(null);
+  const cameraRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [previewUrl, setPreviewUrl] = useState(null);
+
+  // Create & revoke temporary object URLs cleanly when staging or uploading.
+  useEffect(() => {
+    if (!stagedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(stagedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [stagedFile]);
+
+  const currentUrl = previewUrl || profile?.photo_url || null;
+  const hasPhoto = Boolean(previewUrl || profile?.photo_path || profile?.photo_url);
+
+  async function handleFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setError("");
+    setSuccess("");
+    const validationError = validatePhotoFile(file);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    // Creating a new profile: preview locally and upload once profile id exists.
+    if (!profile?.id) {
+      onStageFile?.(file);
+      return;
+    }
+
+    // Immediate local preview while uploading.
+    const tempUrl = URL.createObjectURL(file);
+    setPreviewUrl(tempUrl);
+    setBusy(true);
+    try {
+      const updated = await apiUpload(`/api/profiles/${profile.id}/photo`, { token, file });
+      onUpdated?.(updated);
+      setSuccess("Photo updated");
+      setTimeout(() => setSuccess(""), 2500);
+    } catch (e) {
+      setError(e.message || "Could not upload photo.");
+    } finally {
+      setBusy(false);
+      setPreviewUrl(null);
+      URL.revokeObjectURL(tempUrl);
+    }
+  }
+
+  async function handleRemove() {
+    setError("");
+    setSuccess("");
+    if (!profile?.id) {
+      onClearStaged?.();
+      return;
+    }
+    setBusy(true);
+    try {
+      const updated = await api(`/api/profiles/${profile.id}/photo`, { token, method: "DELETE" });
+      onUpdated?.(updated);
+      setSuccess("Photo removed");
+      setTimeout(() => setSuccess(""), 2500);
+    } catch (e) {
+      setError(e.message || "Could not remove photo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+        <div style={{ position: "relative", flexShrink: 0 }}>
+          <ProfileAvatar
+            name={profile?.profile_name || "?"}
+            photoUrl={currentUrl}
+            size={size}
+            active={profile?.is_active ?? true}
+          />
+          {busy && (
+            <div
+              aria-label="Uploading photo"
+              style={{
+                position: "absolute", inset: 0, borderRadius: "50%",
+                background: "rgba(0,0,0,0.45)", color: "#fff",
+                display: "flex", alignItems: "center", justifyContent: "center",
+              }}
+            >
+              <SpinnerIcon size={20} />
+            </div>
+          )}
+        </div>
+
+        <div style={{ flex: 1, minWidth: 160 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileRef.current?.click()}
+              className="tw-btn-outline"
+              style={{ padding: "6px 11px", fontSize: 12 }}
+            >
+              <UploadIcon /> {hasPhoto ? "Change" : "Upload"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => cameraRef.current?.click()}
+              className="tw-btn-outline"
+              style={{ padding: "6px 11px", fontSize: 12 }}
+            >
+              <CameraIcon /> Camera
+            </button>
+            {hasPhoto && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRemove}
+                className="tw-btn-danger"
+                style={{ padding: "6px 11px", fontSize: 12 }}
+              >
+                <TrashIcon /> Remove
+              </button>
+            )}
+          </div>
+          <p style={{ fontSize: 10.5, color: "#888", marginTop: 5 }}>
+            JPEG, PNG, or WebP · max 5 MB
+          </p>
+        </div>
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handleFile}
+          style={{ display: "none" }}
+          aria-label="Upload profile photo"
+        />
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="user"
+          onChange={handleFile}
+          style={{ display: "none" }}
+          aria-label="Capture profile photo with camera"
+        />
+      </div>
+
+      {error && (
+        <p role="alert" style={{ fontSize: 11.5, color: "#D93025", background: "#FDECEA", borderRadius: 8, padding: "6px 10px" }}>
+          {error}
+        </p>
+      )}
+      {success && (
+        <p role="status" style={{ fontSize: 11.5, color: "#239B70", display: "flex", alignItems: "center", gap: 4 }}>
+          <CheckIcon /> {success}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /* ── Active profile pill shown at top of sidebar ── */
 export function ActiveProfileBadge({ profiles, onManage }) {
   const active = profiles?.find((p) => p.is_active);
@@ -49,20 +316,13 @@ export function ActiveProfileBadge({ profiles, onManage }) {
     <button
       onClick={onManage}
       style={{
-        display: "flex", alignItems: "center", gap: 7,
+        display: "flex", alignItems: "center", gap: 8,
         background: "#FFF0EB", border: "1px solid rgba(255,107,53,.25)",
         borderRadius: 10, padding: "6px 10px", cursor: "pointer",
         marginBottom: 12, width: "100%", textAlign: "left",
       }}
     >
-      <span style={{
-        width: 26, height: 26, borderRadius: "50%",
-        background: "linear-gradient(135deg,#FF6B35,#E55A25)",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        color: "#fff", fontSize: 11, fontWeight: 700, flexShrink: 0,
-      }}>
-        {active.profile_name[0].toUpperCase()}
-      </span>
+      <ProfileAvatar name={active.profile_name} photoUrl={active.photo_url} size={28} active />
       <div style={{ minWidth: 0 }}>
         <p style={{ fontSize: 12, fontWeight: 700, color: "#202124",
           whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -85,34 +345,28 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
   const [view, setView] = useState("list"); // "list" | "new" | "edit"
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ ...PROFILE_EMPTY });
+  const [stagedFile, setStagedFile] = useState(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
-  const BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-
-  async function req(method, path, body) {
-    const r = await fetch(BASE + path, {
-      method,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (r.status === 204) return null;
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.detail || d.message || `Error ${r.status}`);
-    return d;
-  }
-
   async function reload() {
     try {
-      const data = await req("GET", "/api/profiles");
-      setProfiles(data);
+      const data = await api("/api/profiles", { token });
+      setProfiles(data || []);
     } catch (e) { setNotice(e.message); }
+  }
+
+  function applyUpdatedProfile(updated) {
+    if (!updated) return;
+    setProfiles((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setEditing((prev) => (prev && prev.id === updated.id ? updated : prev));
   }
 
   function openNew() {
     setForm({ ...PROFILE_EMPTY });
     setEditing(null);
+    setStagedFile(null);
     setNotice("");
     setView("new");
   }
@@ -128,6 +382,7 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
       budget:        p.budget || null,
     });
     setEditing(p);
+    setStagedFile(null);
     setNotice("");
     setView("edit");
   }
@@ -146,10 +401,24 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
         budget:        form.budget || null,
       };
       if (view === "new") {
-        await req("POST", "/api/profiles", payload);
+        const created = await api("/api/profiles", { token, method: "POST", body: payload });
+        if (stagedFile && created?.id) {
+          try {
+            await apiUpload(`/api/profiles/${created.id}/photo`, { token, file: stagedFile });
+          } catch (uploadErr) {
+            await reload();
+            setStagedFile(null);
+            setEditing(created);
+            setView("edit");
+            setNotice(`Profile created, but photo upload failed: ${uploadErr.message}`);
+            setBusy(false);
+            return;
+          }
+        }
       } else {
-        await req("PUT", `/api/profiles/${editing.id}`, payload);
+        await api(`/api/profiles/${editing.id}`, { token, method: "PUT", body: payload });
       }
+      setStagedFile(null);
       await reload();
       setView("list");
     } catch (e) { setNotice(e.message); }
@@ -159,7 +428,7 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
   async function activate(id) {
     setBusy(true); setNotice("");
     try {
-      await req("POST", `/api/profiles/${id}/activate`);
+      await api(`/api/profiles/${id}/activate`, { token, method: "POST" });
       await reload();
     } catch (e) { setNotice(e.message); }
     setBusy(false);
@@ -168,7 +437,7 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
   async function doDelete(id) {
     setBusy(true); setNotice("");
     try {
-      await req("DELETE", `/api/profiles/${id}`);
+      await api(`/api/profiles/${id}`, { token, method: "DELETE" });
       await reload();
       setConfirmDelete(null);
     } catch (e) { setNotice(e.message); }
@@ -181,7 +450,7 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
       <div>
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
-          <button onClick={() => setView("list")}
+          <button onClick={() => { setStagedFile(null); setView("list"); }}
             style={{ background: "none", border: "none", cursor: "pointer", color: "#777", padding: 0, display: "flex", alignItems: "center", gap: 4, fontSize: 13 }}>
             ← Back
           </button>
@@ -190,7 +459,25 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
           </h3>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {/* Photo uploader */}
+          <div style={{
+            background: "#FAF9F6", border: "1px solid #ECEAE6",
+            borderRadius: 12, padding: 12,
+          }}>
+            <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#777", marginBottom: 8, textTransform: "uppercase", letterSpacing: ".06em" }}>
+              Profile Photo
+            </label>
+            <ProfilePhotoControl
+              token={token}
+              profile={view === "edit" ? editing : { profile_name: form.profile_name || "?", is_active: true }}
+              onUpdated={applyUpdatedProfile}
+              stagedFile={stagedFile}
+              onStageFile={setStagedFile}
+              onClearStaged={() => setStagedFile(null)}
+            />
+          </div>
+
           {/* Profile name */}
           <div>
             <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#777", marginBottom: 4, textTransform: "uppercase", letterSpacing: ".06em" }}>
@@ -300,21 +587,11 @@ export default function ProfilesPanel({ token, profiles, setProfiles, onClose })
               transition: "all .15s",
             }}>
               <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                {/* Avatar */}
-                <div style={{
-                  width: 36, height: 36, borderRadius: "50%", flexShrink: 0,
-                  background: p.is_active
-                    ? "linear-gradient(135deg,#FF6B35,#E55A25)"
-                    : "linear-gradient(135deg,#777,#555)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  color: "#fff", fontWeight: 700, fontSize: 14,
-                }}>
-                  {p.profile_name[0].toUpperCase()}
-                </div>
+                <ProfileAvatar name={p.profile_name} photoUrl={p.photo_url} size={40} active={p.is_active} />
 
                 {/* Info */}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                     <span style={{ fontWeight: 700, fontSize: 13, color: "#202124" }}>
                       {p.profile_name}
                     </span>

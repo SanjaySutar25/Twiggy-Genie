@@ -5,7 +5,7 @@ import Browse from "./browse";
 import ProfileFields, { EMPTY } from "./profile-fields";
 import { getDishImage } from "../lib/images";
 import { TwiggyGenieIcon, TwiggyGenieLogo } from "./logo";
-import ProfilesPanel, { ActiveProfileBadge } from "./profiles";
+import ProfilesPanel, { ActiveProfileBadge, ProfileAvatar, ProfilePhotoControl } from "./profiles";
 
 /* ═══ ICONS ═══ */
 const I = {
@@ -344,7 +344,7 @@ function ToolCall({ t }) {
    GENIE CHAT PANEL
    Uses .genie-panel CSS class for proper height layout.
 ══════════════════════════════════════════════════════ */
-function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace }) {
+function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace, activeProfile }) {
   const end = useRef(null);
   useEffect(() => { end.current?.scrollIntoView({ block:"nearest" }); }, [messages]);
   const empty = messages.length === 0;
@@ -372,9 +372,16 @@ function GeniePanel({ messages, busy, text, setText, onSend, onNewChat, trace })
             <p style={{ fontSize:10, color:"#239B70", fontWeight:600 }}>Online · your AI food assistant</p>
           </div>
         </div>
-        <button onClick={onNewChat} disabled={busy} className="tw-btn-ghost" style={{ fontSize:12 }}>
-          <I.Refresh /> New chat
-        </button>
+        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+          {activeProfile && (
+            <div title={`Active profile: ${activeProfile.profile_name}`} style={{ display:"flex", alignItems:"center", gap:6 }}>
+              <ProfileAvatar name={activeProfile.profile_name} photoUrl={activeProfile.photo_url} size={30} active />
+            </div>
+          )}
+          <button onClick={onNewChat} disabled={busy} className="tw-btn-ghost" style={{ fontSize:12 }}>
+            <I.Refresh /> New chat
+          </button>
+        </div>
       </div>
 
       {/* Messages — this div scrolls */}
@@ -714,10 +721,17 @@ function DesktopSidebar({ editProfile, desktopTab, setDesktopTab, cartCount, onL
       {/* User card */}
       <div style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 8px",
         borderTop:"1px solid #ECEAE6", flexShrink:0 }}>
-        <div style={{ width:32, height:32, borderRadius:9, background:"linear-gradient(135deg,#FF6B35,#E55A25)",
-          color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13, flexShrink:0 }}>
-          {(editProfile.name?.[0] || "?").toUpperCase()}
-        </div>
+        {(() => {
+          const active = profiles?.find((p) => p.is_active);
+          return (
+            <ProfileAvatar
+              name={active?.profile_name || editProfile.name || "?"}
+              photoUrl={active?.photo_url || null}
+              size={34}
+              active
+            />
+          );
+        })()}
         <div style={{ minWidth:0, flex:1 }}>
           <p style={{ fontSize:12.5, fontWeight:700, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
             {editProfile.name || "You"}
@@ -771,11 +785,40 @@ function MobileNav({ activePanel, setActivePanel, cartCount }) {
 /* ══════════════════════════════════════════════════════
    PROFILE PAGE CONTENT
 ══════════════════════════════════════════════════════ */
-function ProfilePage({ editProfile, setEditProfile, saveProfile, profileNotice, profile, onLogout, mobile }) {
+function ProfilePage({
+  editProfile, setEditProfile, saveProfile, profileNotice, profile, onLogout, mobile,
+  token, activeProfile, onProfileUpdated, onOpenProfiles,
+}) {
   return (
     <div style={{ maxWidth: mobile ? "none" : 520 }}>
       <div className="tw-card" style={{ padding:24 }}>
         <h3 style={{ fontWeight:700, fontSize:16, marginBottom:16 }}>Profile & Preferences</h3>
+        {activeProfile ? (
+          <div style={{ background:"#FAF9F6", border:"1px solid #ECEAE6", borderRadius:12, padding:14, marginBottom:16 }}>
+            <p style={{ fontSize:11, fontWeight:600, color:"#777", marginBottom:8, textTransform:"uppercase", letterSpacing:".06em" }}>
+              Active Profile Photo · {activeProfile.profile_name}
+            </p>
+            <ProfilePhotoControl
+              token={token}
+              profile={activeProfile}
+              onUpdated={onProfileUpdated}
+              size={60}
+            />
+          </div>
+        ) : (
+          <div style={{ display:"flex", alignItems:"center", gap:12, background:"#FAF9F6", border:"1px solid #ECEAE6", borderRadius:12, padding:12, marginBottom:16 }}>
+            <ProfileAvatar name={editProfile.name || "?"} size={44} active />
+            <div style={{ flex:1, minWidth:0 }}>
+              <p style={{ fontSize:12.5, fontWeight:600, color:"#202124" }}>Add a profile photo</p>
+              <p style={{ fontSize:11, color:"#777" }}>Create a named profile to upload and switch photos.</p>
+            </div>
+            {onOpenProfiles && (
+              <button type="button" onClick={onOpenProfiles} className="tw-btn-outline" style={{ fontSize:11.5, padding:"6px 10px" }}>
+                Profiles
+              </button>
+            )}
+          </div>
+        )}
         <ProfileFields value={editProfile} onChange={setEditProfile} />
         <button onClick={saveProfile} className="tw-btn" style={{ width:"100%", marginTop:16, padding:"11px 0" }}>
           Save Profile
@@ -962,9 +1005,15 @@ export default function Home() {
       onConfirm={confirm} onCancel={cancelOrder} />
   );
 
+  const activeProfile = profiles?.find((p) => p.is_active) || null;
+  const applyUpdatedProfile = (updated) => {
+    if (!updated) return;
+    setProfiles((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+  };
+
   const geniePanel = (
     <GeniePanel messages={messages} busy={busy} text={text} setText={setText}
-      onSend={send} onNewChat={newChat} trace={trace} />
+      onSend={send} onNewChat={newChat} trace={trace} activeProfile={activeProfile} />
   );
 
   const browsePanel = <Browse tool={callTool} add={add} />;
@@ -1078,7 +1127,10 @@ export default function Home() {
               {desktopTab === "profile" && (
                 <ProfilePage editProfile={editProfile} setEditProfile={setEditProfile}
                   saveProfile={saveProfile} profileNotice={profileNotice}
-                  profile={profile} onLogout={onLogout} mobile={false} />
+                  profile={profile} onLogout={onLogout} mobile={false}
+                  token={token} activeProfile={activeProfile}
+                  onProfileUpdated={applyUpdatedProfile}
+                  onOpenProfiles={() => setDesktopTab("profiles")} />
               )}
             </div>
           )}
@@ -1112,7 +1164,10 @@ export default function Home() {
           {mobileTab === "profile"  && (
             <ProfilePage editProfile={editProfile} setEditProfile={setEditProfile}
               saveProfile={saveProfile} profileNotice={profileNotice}
-              profile={profile} onLogout={onLogout} mobile />
+              profile={profile} onLogout={onLogout} mobile
+              token={token} activeProfile={activeProfile}
+              onProfileUpdated={applyUpdatedProfile}
+              onOpenProfiles={() => setMobileTab("profiles")} />
           )}
           {/* Genie tab renders OUTSIDE .mobile-content — it needs its own height context */}
         </div>
